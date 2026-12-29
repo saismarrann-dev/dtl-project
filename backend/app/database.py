@@ -99,19 +99,46 @@ def projects(db, dataset):
     )]
 
 
+def next_record_id(db, table):
+    # Retain a high-water mark after deletion so old links cannot point to a new record.
+    if table not in ("projects", "documents"):
+        raise ValueError("Unsupported ID sequence.")
+    key = f"{table}-id-high-water"
+    row = db.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+    maximum = db.execute(f"SELECT COALESCE(MAX(id),0) FROM {table}").fetchone()[0]
+    identifier = max(maximum, int(row[0]) if row else 0) + 1
+    db.execute("INSERT OR REPLACE INTO settings VALUES(?,?)", (key, str(identifier)))
+    return identifier
+
+
+def save_document(db, project_id, filename, original):
+    identifier = next_record_id(db, "documents")
+    db.execute("INSERT INTO documents(id,project_id,filename,original) VALUES(?,?,?,?)",
+               (identifier, project_id, filename, original))
+    return identifier
+
+
+def preserve_record_ids(db):
+    # Existing databases predate the sequence; capture current maxima before deleting.
+    for table in ("projects", "documents"):
+        key = f"{table}-id-high-water"
+        maximum = db.execute(f"SELECT COALESCE(MAX(id),0) FROM {table}").fetchone()[0]
+        row = db.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+        db.execute("INSERT OR REPLACE INTO settings VALUES(?,?)",
+                   (key, str(max(maximum, int(row[0]) if row else 0))))
+
+
 def save_project(db, metadata, dataset, chunks=None, filename=None, original=None, project_id=None):
     metadata = dict(metadata)
     if project_id is None:
-        project_id = db.execute(
-            "INSERT INTO projects(dataset,title,metadata) VALUES(?,?,?)",
-            (dataset, metadata["title"], json.dumps(metadata))
-        ).lastrowid
+        project_id = next_record_id(db, "projects")
+        db.execute("INSERT INTO projects(id,dataset,title,metadata) VALUES(?,?,?,?)",
+                   (project_id, dataset, metadata["title"], json.dumps(metadata)))
     else:
         db.execute("UPDATE projects SET title=?, metadata=? WHERE id=?",
                    (metadata["title"], json.dumps(metadata), project_id))
     if chunks is not None:
-        document = db.execute("INSERT INTO documents(project_id,filename,original) VALUES(?,?,?)",
-                              (project_id, filename, original)).lastrowid
+        document = save_document(db, project_id, filename, original)
         db.executemany("INSERT INTO chunks(project_id,document_id,location,section,text) VALUES(?,?,?,?,?)",
                        [(project_id, document, c["location"], c["section"], c["text"]) for c in chunks])
     db.execute("DELETE FROM keyword WHERE project_id=?", (project_id,))

@@ -1,4 +1,5 @@
 import { useAuth } from './Auth';
+import { DeleteProject } from './DeleteProject';
 import { useEffect, useState, type FormEvent } from 'react';
 import { CheckCircle, Database, RefreshCw, Upload } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -44,13 +45,29 @@ export function Admin(){
       {selected?.draft&&<form className="panel form-panel" onSubmit={publish}><h2>{selected.filename}</h2><details><summary>Source text</summary><pre className="document-preview">{selected.draft.text}</pre></details>
         <MetaFields value={selected.draft.metadata} onChange={metadata=>setItems(items.map((item,i)=>i===active&&item.draft?{...item,draft:{...item.draft,metadata}}:item))}/>
         <button disabled={busy} className="primary">Index reviewed record</button></form>}
-    </main><aside><section className="panel side-section"><h2>System health</h2>
+    <ManageProjects onChanged={()=>setRefresh(v=>v+1)}/></main><aside><section className="panel side-section"><h2>System health</h2>
       {health?<dl><dt>API status</dt><dd><CheckCircle size={15}/> {health.status}</dd><dt>Retrieval model</dt><dd>{health.engine}</dd><dt>Projects in selected archive</dt><dd>{health.count}</dd></dl>:<Empty>Checking system health…</Empty>}
       <button className="secondary" disabled={busy} onClick={()=>void rebuild()}><RefreshCw size={16}/> Rebuild vector index</button><p role="status">{message}</p>
     </section><section className="panel side-section"><h2>Exact title collisions</h2>
       {health?.duplicates.length?health.duplicates.map(group=><p key={group.join('-')}>{group.map(id=><Link className="inline-link" to={'/archive/'+id} key={id}>Review project {id}</Link>)}</p>):<Empty>No duplicate titles detected.</Empty>}
     </section></aside></div></>;
 }
+function ManageProjects({onChanged}:{onChanged:()=>void}){
+  const {dataset}=useArchive();
+  const [q,setQ]=useState(''),[offset,setOffset]=useState(0),[refresh,setRefresh]=useState(0),[message,setMessage]=useState('');
+  const {data,error}=useApi<{items:Project[];total:number}>('/projects?'+new URLSearchParams({dataset,q,offset:String(offset),limit:'10'}),refresh);
+  useEffect(()=>{setOffset(0);setMessage('');},[dataset]);
+  return <section className="panel form-panel"><h2>Manage archived projects</h2>
+    <p>Search and permanently remove individual records from the {dataset==='institutional'?'institutional archive':'synthetic demo archive'}.</p>
+    <label>Find project<input type="search" placeholder="Search by title, topic or branch" value={q} onChange={e=>{setQ(e.target.value);setOffset(0);setMessage('');}}/></label>
+    <ErrorLine error={error}/><p role="status">{message}</p>
+    {data&&<small>{data.total} matching projects</small>}
+    {data?.items.map(p=><div className="import-row" key={p.id}><div><Link to={'/archive/'+p.id}>{p.title}</Link><small>{p.department} · {p.subject||p.category}</small></div><DeleteProject project={p} onDeleted={()=>{setMessage('Deleted '+p.title+'.');if(data.items.length===1&&offset>0)setOffset(v=>Math.max(0,v-10));setRefresh(v=>v+1);onChanged();}}/></div>)}
+    {data&&!data.items.length&&<Empty>No matching projects.</Empty>}
+    {data&&data.total>10&&<div className="toolbar"><button className="secondary" disabled={offset===0} onClick={()=>setOffset(v=>Math.max(0,v-10))}>Previous</button><button className="secondary" disabled={offset+10>=data.total} onClick={()=>setOffset(v=>v+10)}>Next</button></div>}
+  </section>;
+}
+
 export function Settings(){
   const {user}=useAuth();
   const {dataset,setDataset}=useArchive();

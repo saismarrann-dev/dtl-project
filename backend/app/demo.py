@@ -1,7 +1,7 @@
 import os
 from pathlib import Path
 
-from .database import connect, save_project
+from .database import connect, save_project, save_document, preserve_record_ids
 from .ingestion import extract
 from .demo_variants import PLANS
 
@@ -62,6 +62,7 @@ def seed():
             SELECT d.filename, p.title, p.id FROM documents d JOIN projects p ON p.id=d.project_id
             WHERE p.dataset='demo' AND d.filename LIKE 'demo-%.txt' AND p.title LIKE '% — %'
             AND json_extract(p.metadata,'$.authors[0]') LIKE 'Demo team %'""")}
+        preserve_record_ids(db)
         previous = None
         for index, variant, filename, original in records():
             record = extract(filename, original)
@@ -71,8 +72,7 @@ def seed():
                 db.execute("DELETE FROM chunks WHERE project_id=?", (reusable,))
             identifier = save_project(db, record["metadata"], "demo", record["chunks"], filename, original, reusable)
             for name, content in companions(record["metadata"]).items():
-                db.execute("INSERT INTO documents(project_id,filename,original) VALUES(?,?,?)",
-                           (identifier, filename[:-4]+"-"+name, content.encode()))
+                save_document(db, identifier, filename[:-4]+"-"+name, content.encode())
             if variant:
                 db.execute("INSERT OR IGNORE INTO relationships VALUES(?,?,?,?,1)",
                            (identifier, previous, "EXTENDS",

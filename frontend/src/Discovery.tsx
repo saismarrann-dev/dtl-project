@@ -1,4 +1,5 @@
 import { useAuth } from './Auth';
+import { DeleteProject } from './DeleteProject';
 import { semesterLabel } from './Curriculum';
 import { applyScope, ArchiveFilters, emptyScope, facetKeys, readScope, type Facets, type Scope } from './ArchiveFilters';
 import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react';
@@ -206,7 +207,7 @@ export function Upload(){
 const detailFields:[keyof Metadata,string][]=[['abstract','Abstract'],['problem','Problem statement'],['objectives','Objectives'],['methodology','Methodology'],['outcomes','Outcomes'],['limitations','Limitations'],['future_scope','Future scope']];
 export function ProjectPage(){
   const {user}=useAuth();
-  const {id}=useParams();const [refresh,setRefresh]=useState(0);
+  const {id}=useParams();const navigate=useNavigate();const [refresh,setRefresh]=useState(0);
   const {data,error}=useApi<Detail>('/projects/'+id,refresh);
   const [editing,setEditing]=useState(false);const [metadata,setMetadata]=useState(emptyMetadata);
   const [editError,setEditError]=useState('');const [busy,setBusy]=useState(false);
@@ -224,7 +225,8 @@ export function ProjectPage(){
       action={<button className="secondary" onClick={()=>{const ids=readCollection(user.username);localStorage.setItem('episteme-bookmarks:'+user.username,JSON.stringify(saved?ids.filter(i=>i!==p.id):[...ids,p.id]));setSaved(!saved);}}><Bookmark size={17}/>{saved?'Bookmarked':'Bookmark'}</button>}/>
     <div className="toolbar"><Link className="primary" to={'/extensions?project='+p.id}>Explore extensions <ArrowUpRight size={16}/></Link>
       {p.related.length>0&&<Link className="secondary" to={'/compare?ids='+[p.id,p.related[0].project.id].join(',')}>Compare with related work</Link>}
-      {user.role!=='student'&&<button className="secondary" onClick={()=>{setMetadata(p);setEditing(v=>!v);}}>{editing?'Cancel editing':'Edit metadata'}</button>}</div>
+      {user.role!=='student'&&<button className="secondary" onClick={()=>{setMetadata(p);setEditing(v=>!v);}}>{editing?'Cancel editing':'Edit metadata'}</button>}
+      {user.role==='admin'&&<DeleteProject project={p} onDeleted={()=>{localStorage.setItem('episteme-bookmarks:'+user.username,JSON.stringify(readCollection(user.username).filter(i=>i!==p.id)));navigate('/archive');}}/>}</div>
     {editing&&<form className="panel form-panel" onSubmit={saveMetadata}><MetaFields value={metadata} onChange={setMetadata}/><ErrorLine error={editError}/><button className="primary" disabled={busy}>Save and reindex</button></form>}
     <div className="detail-grid"><article className="panel project-copy">{detailFields.map(([key,label])=><section key={key}><h2>{label}</h2><p>{String(p[key]||'No information supplied.')}</p></section>)}</article>
       <aside><section className="panel side-section"><h2>Research fingerprint</h2><dl><dt>Research theme</dt><dd>{p.theme}</dd><dt>Application category</dt><dd>{p.category}</dd><dt>Methodology</dt><dd>{p.methodology||'Unspecified'}</dd><dt>Authors and supervisor</dt><dd>{[...p.authors,p.supervisor].filter(Boolean).join(' · ')||'Unspecified'}</dd></dl><div className="tag-row">{p.technologies.map(t=><span key={t}>{t}</span>)}</div></section>

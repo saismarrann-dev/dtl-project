@@ -382,6 +382,25 @@ def patch_project(project_id: int, metadata: ingestion.Metadata):
         return get_project(db, project_id)
 
 
+@api.delete("/api/projects/{project_id}", dependencies=[Depends(auth.admin)])
+def delete_project(project_id: int):
+    """Permanently remove one archived record without erasing submission history."""
+    with retrieval.LOCK, database.connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        project = get_project(db, project_id)
+        database.preserve_record_ids(db)
+        # Retain the original approval/feedback and extracted submission evidence.
+        db.execute("UPDATE submissions SET project_id=NULL WHERE project_id=?", (project_id,))
+        db.execute("DELETE FROM relationships WHERE source=? OR target=?", (project_id, project_id))
+        db.execute("DELETE FROM extensions WHERE project_id=?", (project_id,))
+        db.execute("DELETE FROM keyword WHERE project_id=?", (project_id,))
+        # Foreign keys cascade to source documents and indexed passages.
+        db.execute("DELETE FROM projects WHERE id=?", (project_id,))
+        db.execute("DELETE FROM vector_cache WHERE dataset=?", (project["dataset"],))
+        retrieval.CACHE.pop(project["dataset"], None)
+        return {"id": project_id, "deleted": True, "dataset": project["dataset"]}
+
+
 @api.post("/api/search")
 def search(request: SearchRequest):
     with database.connect() as db:

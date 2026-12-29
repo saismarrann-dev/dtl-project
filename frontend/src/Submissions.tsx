@@ -14,7 +14,7 @@ export function Submissions(){
   const {data,error}=useApi<Submission[]>('/submissions',refresh);
   const visible=data?.filter(item=>view==='all'||item.status===view);
   return <><Heading title={staff?'Submission review':'My submissions'}
-    description={staff?'Review source documents and approve work for the institutional archive.':'Track your submitted projects and read faculty feedback.'}
+    description={staff?'Review source documents and decisions. Only approved institutional proposals become archived projects.':'Track your proposals and faculty feedback. Only approved proposals appear in the institutional archive.'}
     action={<Link className="primary" to="/archive/upload">{staff?'Import a project':'Submit a project'}</Link>}/>
     <div className="tab-bar">{['all','pending','approved','returned','rejected'].map(status=><button key={status}
       className={status===view?'active':''} aria-pressed={status===view} onClick={()=>setView(status)}>{status[0].toUpperCase()+status.slice(1)} ({data?.filter(item=>status==='all'||item.status===status).length??0})</button>)}</div>
@@ -38,7 +38,7 @@ function SubmissionCard({item,staff,onDecision}:{item:Submission;staff:boolean;o
     <div><h2>{item.metadata.title}</h2><p>{[item.metadata.department,item.metadata.subject,item.metadata.semester?`Semester ${item.metadata.semester}`:'',item.metadata.theme,staff?item.username:''].filter(Boolean).join(' · ')}</p></div>
     <span className={"submission-status status-"+item.status}>{item.status}</span></div>
     {item.demo_sample===1&&<small className="demo-review-label">Synthetic demo submission</small>}{item.comment&&<p><strong>Review feedback</strong> · {item.comment}</p>}
-    {item.project_id&&<Link className="text-link" to={'/archive/'+item.project_id}>Open archived project ↗</Link>}
+    {item.project_id?<Link className="text-link" to={'/archive/'+item.project_id}>Open archived project ↗</Link>:item.status==='approved'?<small>Archived project no longer available. Original decision retained.</small>:null}
     <details onToggle={e=>setOpen(e.currentTarget.open)}><summary>Source text</summary><ErrorLine error={evidence.error}/>
       {evidence.data?<pre className="document-preview">{evidence.data.text}</pre>:!evidence.error&&<p>Loading source…</p>}</details>
     {staff&&item.status==='pending'&&<div className="submission-actions"><label>Review feedback<textarea maxLength={4000} value={comment} onChange={e=>setComment(e.target.value)}/></label>
