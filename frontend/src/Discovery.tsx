@@ -49,6 +49,7 @@ export function Overview(){
         <Link className="activity-footer text-link" to="/archive">Browse project archive <ArrowRight size={15}/></Link>
       </section>
     </div>
+    <section className="panel pipe-overview-link"><div><h2>Explore the retrieval pipeline</h2><p>Watch OCR, text extraction, vector scoring and archive matching work together in Algorithm Lab.</p></div><Link className="primary" to="/pipeline">Open Algorithm Lab <ArrowRight size={16}/></Link></section>
     <section className="archive-feature" aria-label="Explore the collection">
       <ScrollExpand src="/archive-plate.webp" startWidth={72} startHeight={80} startRadius={28} endRadius={22} mediaZoom={1.08}
         scrollDistance={0.46} holdDistance={0.14} useWindowScroll stageHeight={300} alt=""/>

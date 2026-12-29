@@ -88,8 +88,8 @@ class VectorIndex:
                 weighted[index] = (1 + np.log(count)) * idf[index]
         return normalize(weighted @ basis if basis.size else weighted)
 
-    def scores(self, query):
-        vector = self.embed(query)
+    def scores(self, query, vector=None):
+        vector = self.embed(query) if vector is None else vector
         if self.faiss is not None:
             scores, ids = self.faiss.search(vector[np.newaxis, :].astype(np.float32), len(self.matrix))
             result = np.zeros(len(self.matrix))
@@ -193,7 +193,7 @@ def evidence(query, project, chunks):
     return [{**c, "text":c["text"][:540]} for c in scored if c["text"]][:3]
 
 
-def search(db, dataset, query, filters=None, mode="hybrid", limit=16):
+def search(db, dataset, query, filters=None, mode="hybrid", limit=16, trace=None):
     if mode == "keyword" or not query.strip():
         items, chunks = read_archive(db, dataset)
         index = None
@@ -204,12 +204,17 @@ def search(db, dataset, query, filters=None, mode="hybrid", limit=16):
         return [{"project":p, "evidence":[], "score":None, "semantic":None, "concepts":[]} for p in items if p["id"] in allowed][:limit]
     tokens = list(dict.fromkeys(terms(query, concepts=False)))[:55]
     lexical = []
+    lexical_scores = {}
     if tokens:
         match = " OR ".join(f'"{token}"' for token in tokens)
-        lexical = [int(row[0]) for row in db.execute(
-            "SELECT project_id FROM keyword WHERE keyword MATCH ? ORDER BY bm25(keyword,0,4,1),project_id", (match,)
-        ) if int(row[0]) in allowed]
-    values = index.scores(query) if items and index is not None else np.zeros(len(items))
+        for row in db.execute(
+            "SELECT project_id, bm25(keyword,0,4,1) FROM keyword WHERE keyword MATCH ? ORDER BY bm25(keyword,0,4,1),project_id", (match,)
+        ):
+            if int(row[0]) in allowed:
+                lexical.append(int(row[0]))
+                lexical_scores[int(row[0])] = float(row[1])
+    vector = index.embed(query) if trace is not None and index is not None and items else None
+    values = index.scores(query, vector) if items and index is not None else np.zeros(len(items))
     by_score = {p["id"]: float(values[i]) for i, p in enumerate(items) if p["id"] in allowed}
     semantic = sorted((i for i in by_score if by_score[i] > .055), key=lambda i: (-by_score[i], i))
     rank = {}
@@ -225,4 +230,23 @@ def search(db, dataset, query, filters=None, mode="hybrid", limit=16):
                        "semantic":round(by_score[project_id], 4) if index is not None else None,
                        "concepts":[word.replace("_", " ") for word in sorted(shared, key=lambda word: ("_" not in word, word))[:10]],
                        "evidence":evidence(query, project, chunks.get(project_id))})
+    if trace is not None:
+        lr = {id: pos for pos, id in enumerate(lexical, 1)}
+        sr = {id: pos for pos, id in enumerate(semantic, 1)}
+        def summary(id):
+            return {"id": id, "title": mapping[id]["title"], "lexical_rank": lr.get(id),
+                    "semantic_rank": sr.get(id), "bm25": lexical_scores.get(id),
+                    "cosine": by_score[id], "rrf": rank.get(id, 0)}
+        posting_samples = []
+        for token in tokens[:6]:
+            ids = [int(row[0]) for row in db.execute("SELECT project_id FROM keyword WHERE keyword MATCH ? ORDER BY project_id", (f'"{token}"',)) if int(row[0]) in allowed]
+            posting_samples.append({"term": token, "count": len(ids), "ids": ids[:10]})
+        trace.update({"archive_count":len(allowed), "tokens":tokens, "term_counts":dict(Counter(terms(query)).most_common(20)),
+                      "postings":posting_samples, "lexical_count":len(lexical), "semantic_count":len(semantic),
+                      "lexical": [summary(id) for id in lexical[:8]], "semantic": [summary(id) for id in semantic[:8]],
+                      "fused": [summary(r["project"]["id"]) for r in result], "rrf_k":24, "semantic_cutoff":.055,
+                      "vector_preview":vector[:24].tolist() if vector is not None else [],
+                      "matrix_shape":list(index.matrix.shape) if index is not None else [0,0],
+                      "vector_engine":"transformer + FAISS IndexFlatIP" if index is not None and index.faiss is not None else "TF-IDF + LSA / NumPy",
+                      "vocabulary_size":len(index.state[0]) if index is not None and index.state is not None else None})
     return result

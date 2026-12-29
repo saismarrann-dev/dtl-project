@@ -1,4 +1,5 @@
 import io
+import base64
 import os
 import re
 import subprocess
@@ -74,7 +75,7 @@ class Metadata(BaseModel):
         return value.strip()
 
 
-def pdf_pages(data, ocr_pages):
+def pdf_pages(data, ocr_pages, preview=None):
     try:
         import pymupdf
     except ImportError:
@@ -94,26 +95,36 @@ def pdf_pages(data, ocr_pages):
             raise ValueError("This PDF is encrypted.")
         pages = []
         for page in doc:
-            text = page.get_text()
+            textpage = page.get_textpage()
+            text = page.get_text(textpage=textpage)
             if not text.strip() and os.getenv("EPISTEME_OCR", "auto") != "0" and (os.getenv("EPISTEME_OCR") == "1" or shutil.which("tesseract")):
                 try:
-                    text = page.get_text(textpage=page.get_textpage_ocr(
-                        language=os.getenv("EPISTEME_OCR_LANGUAGE", "eng"), dpi=180, full=True))
+                    textpage = page.get_textpage_ocr(
+                        language=os.getenv("EPISTEME_OCR_LANGUAGE", "eng"), dpi=180, full=True)
+                    text = page.get_text(textpage=textpage)
                     ocr_pages.append(page.number + 1)
                 except RuntimeError as exc:
                     raise ValueError("OCR unavailable. Check Tesseract and its language files.") from exc
+            if preview is not None and page.number == 0 and page.rect.width > 0 and page.rect.height > 0:
+                scale = min(1.5, 820 / max(page.rect.width, page.rect.height))
+                pix = page.get_pixmap(matrix=pymupdf.Matrix(scale, scale), alpha=False)
+                preview["image"] = "data:image/png;base64," + base64.b64encode(pix.tobytes("png")).decode("ascii")
+                preview["words"] = [{"x":x0/page.rect.width*100, "y":y0/page.rect.height*100,
+                                     "w":(x1-x0)/page.rect.width*100, "h":(y1-y0)/page.rect.height*100, "text":word}
+                                    for x0,y0,x1,y1,word,*_ in page.get_text("words", textpage=textpage)[:180]]
             pages.append(text)
         return pages
 
 
-def extract(filename, data):
+def extract(filename, data, include_preview=False):
+    preview = {} if include_preview else None
     ocr_pages = []
     suffix = Path(filename).suffix.lower()
     if len(data) > MAX_BYTES:
         raise ValueError("The maximum document size is 12 MiB.")
     if suffix == ".pdf":
         try:
-            sources = [(f"Page {i + 1}", page) for i, page in enumerate(pdf_pages(data, ocr_pages))]
+            sources = [(f"Page {i + 1}", page) for i, page in enumerate(pdf_pages(data, ocr_pages, preview))]
         except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
             raise ValueError("PDF text could not be extracted. Check the file or install PyMuPDF.") from exc
     elif suffix == ".docx":
@@ -168,7 +179,8 @@ def extract(filename, data):
             values["theme"] = value
     return {"metadata": Metadata(**values).model_dump(), "chunks": chunks, "text": text, "filename": filename,
             "ocr_pages":ocr_pages, "source_count":len(sources),
-            "empty_pages":[i for i,(_,body) in enumerate(sources,1) if not body.strip()]}
+            "empty_pages":[i for i,(_,body) in enumerate(sources,1) if not body.strip()],
+            **({"preview":preview} if preview else {})}
 
 
 def section_chunks(sources):

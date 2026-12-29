@@ -1,7 +1,7 @@
 import { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter, Link, Route, Routes, Navigate, useLocation } from 'react-router-dom';
-import { Archive as ArchiveIcon, ArrowUpRight, BookOpen, Boxes, ChartNoAxesCombined, ChevronDown, CircleHelp, Database, Focus, GitBranch, LayoutDashboard, Menu, LogOut, Search, Settings as Gear, ShieldCheck, X } from 'lucide-react';
+import { Archive as ArchiveIcon, ArrowUpRight, BookOpen, Boxes, ChartNoAxesCombined, ChevronDown, CircleHelp, Database, Focus, GitBranch, LayoutDashboard, Menu, LogOut, Search, Settings as Gear, ShieldCheck, X, Workflow } from 'lucide-react';
 import { Overview, Archive, Upload, ProjectPage, Compare } from './Discovery';
 import { Similarity, Extensions, Faculty } from './Workflows';
 import { Admin, Settings } from './Admin';
@@ -14,11 +14,12 @@ import './style.css';
 import './edition.css';
 import './studio.css';
 
+const Pipeline=lazy(()=>import('./Pipeline'));
 const Universe=lazy(()=>import('./Observatory').then(module=>({default:module.Universe})));
 const Observatory=lazy(()=>import('./Observatory').then(module=>({default:module.Observatory})));
 
 const sections=[
-  ['Archive',[['/','Overview',LayoutDashboard],['/universe','Knowledge Universe',Boxes],['/similarity','Similarity Lab',Focus],['/extensions','Extension Studio',GitBranch],['/archive','Project Archive',ArchiveIcon],['/submissions','Submissions',BookOpen]]],
+  ['Archive',[['/','Overview',LayoutDashboard],['/universe','Knowledge Universe',Boxes],['/similarity','Similarity Lab',Focus],['/extensions','Extension Studio',GitBranch],['/archive','Project Archive',ArchiveIcon],['/submissions','Submissions',BookOpen],['/pipeline','Algorithm Lab',Workflow]]],
   ['Research',[['/observatory','Research Observatory',ChartNoAxesCombined],['/faculty','Faculty Workspace',BookOpen]]],
   ['Administration',[['/admin','Administration',ShieldCheck],['/settings','Settings',Gear],['/accounts','Accounts',ShieldCheck]]],
 ] as const;
@@ -71,7 +72,7 @@ function Site(){
         </header>
         <main className="content" key={location.pathname} id="main-content">{sessionError&&<p role="alert" className="error">{sessionError}</p>}<Suspense fallback={<Empty>Loading workspace…</Empty>}><Routes>
           <Route path="/" element={<Overview/>}/><Route path="/discover" element={<Navigate replace to={'/archive'+location.search}/>}/><Route path="/universe" element={<Universe/>}/>
-          <Route path="/similarity" element={<Similarity/>}/><Route path="/extensions" element={<Extensions/>}/>
+          <Route path="/similarity" element={<Similarity/>}/><Route path="/pipeline" element={<Pipeline/>}/><Route path="/extensions" element={<Extensions/>}/>
           <Route path="/archive" element={<Archive/>}/><Route path="/archive/upload" element={<Upload/>}/><Route path="/archive/:id" element={<ProjectPage/>}/>
           <Route path="/compare" element={<Compare/>}/><Route path="/observatory" element={<Observatory/>}/>
           <Route path="/profile" element={<Profile/>}/><Route path="/submissions" element={<Submissions/>}/>

@@ -9,6 +9,7 @@ The API uses the session cookie issued by `POST /api/auth/login`. Send `X-Episte
 |---|---|
 | Projects | `GET /api/projects`, `GET /api/projects/{id}`, `POST /api/projects`, `PATCH /api/projects/{id}` |
 | Ingestion | `POST /api/projects/upload`, `POST /api/proposals/extract`, `GET /api/documents/{id}` |
+| Algorithm Lab | `GET /api/simulation/sample?scanned=true`, `POST /api/proposals/extract?preview=true`, `POST /api/simulation/trace` (no saved report) |
 | Search | `POST /api/search`, `GET /api/search/filters`, `GET /api/search/suggestions` |
 | Overlap | `POST /api/similarity/analyze`, `GET /api/similarity/reports/{id}`, `GET /api/similarity/history` |
 | Graph | `GET /api/graph`, `GET /api/graph/neighborhood/{id}`, `GET /api/graph/timeline` |

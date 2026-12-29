@@ -51,6 +51,8 @@ For frontend development, start the backend and then run `npm ci` and `npm run d
 
 ## Retrieval and optional dependencies
 
+**Algorithm Lab** (`/pipeline`) is an interactive, read-only walkthrough of actual proposal extraction and archive search. Try the image-only PDF to exercise Tesseract OCR, or upload a proposal and optional reference paper. Play, pause, scrub the six stages, inspect recognized word boxes, source chunks, FTS5 postings, the active vector model, exact BM25/cosine ranks and reciprocal-rank fusion, and open original project evidence. The text example works without Tesseract; the scanned example requires it. The selected archive is respected and no similarity report is saved.
+
 The default offline engine uses SQLite FTS5, archive-fitted latent semantic analysis (LSA), and a small, explicit concept vocabulary. Hybrid ranking combines the keyword and vector rankings with reciprocal rank fusion. Cosine scores and thresholds are provisional signals for review.
 
 To use a sentence-transformer and FAISS, install `backend/requirements-semantic.txt` in a Python version supported by those packages. Set `EPISTEME_MODEL=sentence-transformers/all-MiniLM-L6-v2` or point it at a downloaded local model directory. Startup needs the model files available locally or access to download them on first use. The index rebuilds when the model identity changes. Use `backend/.env` with the configuration keys in `.env.example`.

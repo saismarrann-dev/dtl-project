@@ -70,6 +70,40 @@ class EpistemeTests(unittest.TestCase):
         self.assertEqual(result.status_code, status, result.text)
         return result.json()
 
+    def test_algorithm_lab_trace_matches_production_and_does_not_save_report(self):
+        sample = self.client.get("/api/simulation/sample?scanned=false")
+        self.assertEqual(sample.status_code, 200)
+        source = self.expect(self.client.post("/api/proposals/extract", files={"file": ("proposal.txt", sample.content)}))
+        fields = ("title", "problem", "abstract", "objectives", "methodology", "technologies", "outcomes")
+        proposal = {key: source["metadata"][key] for key in fields}
+        with database.connect() as db:
+            before = db.execute("SELECT COUNT(*) FROM reports").fetchone()[0]
+        trace = self.expect(self.client.post("/api/simulation/trace", json={**proposal, "dataset": "demo"}))
+        self.assertGreater(trace["archive_count"], 0)
+        self.assertTrue(trace["postings"])
+        self.assertTrue(trace["vector_preview"])
+        self.assertTrue(trace["fused"])
+        expected = self.expect(self.client.post("/api/search", json={"query": trace["query"], "dataset": "demo", "limit": 12}))
+        self.assertEqual([r["project"]["id"] for r in trace["results"]], [r["project"]["id"] for r in expected["results"]])
+        for row in trace["fused"]:
+            value = sum(1 / (24 + row[key]) for key in ("lexical_rank", "semantic_rank") if row[key])
+            self.assertAlmostEqual(row["rrf"], value)
+        with database.connect() as db:
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM reports").fetchone()[0], before)
+        # The scanned example has no embedded text; OCR is tested when installed.
+        import shutil, os
+        if shutil.which("tesseract") and os.getenv("EPISTEME_OCR", "auto") != "0":
+            import pymupdf
+            scanned = self.client.get("/api/simulation/sample?scanned=true")
+            self.assertEqual(scanned.status_code, 200)
+            with pymupdf.open(stream=scanned.content, filetype="pdf") as doc:
+                self.assertFalse(doc[0].get_text().strip())
+            extracted = self.expect(self.client.post("/api/proposals/extract?preview=true", files={"file": ("scanned.pdf", scanned.content)}))
+            self.assertEqual(extracted["ocr_pages"], [1])
+            self.assertTrue(extracted["preview"]["image"].startswith("data:image/png;base64,"))
+            self.assertTrue(extracted["preview"]["words"])
+            self.assertIn("waste classification", extracted["text"].lower())
+
     def test_roles_submissions_and_curriculum_filters(self):
         headers = {"X-Episteme-Request":"1"}
         with TestClient(app, headers=headers) as student, TestClient(app, headers=headers) as faculty, TestClient(app, headers=headers) as other:

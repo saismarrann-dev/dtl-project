@@ -136,9 +136,9 @@ def thresholds(db):
     return json.loads(row[0]) if row else {"medium":.35,"high":.65}
 
 
-def parsed(filename, data):
+def parsed(filename, data, include_preview=False):
     try:
-        return ingestion.extract(Path(filename or "document").name, data)
+        return ingestion.extract(Path(filename or "document").name, data, include_preview=include_preview)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 
@@ -233,8 +233,55 @@ def upload(file: UploadFile=File(...), user=Depends(auth.current_user)):
 
 
 @api.post("/api/proposals/extract")
-def proposal_extract(file: UploadFile=File(...)):
-    return {**parsed(file.filename, file.file.read(ingestion.MAX_BYTES + 1)), "engine": retrieval.ENGINE}
+def proposal_extract(file: UploadFile=File(...), preview: bool=False):
+    return {**parsed(file.filename, file.file.read(ingestion.MAX_BYTES + 1), include_preview=preview), "engine": retrieval.ENGINE}
+
+
+SIMULATION_SAMPLE = """Title: Intelligent waste classification under variable lighting
+Abstract: Compare a camera classifier with a colour histogram baseline for waste segregation of mixed plastics.
+Problem statement: Changing lighting can make waste classification unreliable.
+Objectives: Evaluate macro F1 across bright, dim and shadowed conditions.
+Methodology: Apply colour normalization and compare a camera classifier with the original colour histogram baseline.
+Technologies: Python, OpenCV
+Outcomes: A proposed controlled validation plan, not measured results."""
+
+
+@api.get("/api/simulation/sample")
+def simulation_sample(scanned: bool = True):
+    if not scanned:
+        return Response(SIMULATION_SAMPLE, media_type="text/plain")
+    try:
+        import pymupdf
+    except ImportError as exc:
+        raise HTTPException(503, "PyMuPDF is required to create the scanned sample. Use the text sample instead.") from exc
+    # Rasterize a fictional proposal into an image-only PDF, so the normal OCR
+    # path must recognize it rather than copying an embedded text layer.
+    with pymupdf.open() as source, pymupdf.open() as scanned_doc:
+        page = source.new_page(width=595, height=500)
+        page.insert_textbox(pymupdf.Rect(35,35,560,470), SIMULATION_SAMPLE, fontsize=15,
+                            fontname="helv", lineheight=1.5)
+        image = page.get_pixmap(matrix=pymupdf.Matrix(2,2), alpha=False)
+        scanned_doc.new_page(width=595, height=500).insert_image(page.rect, pixmap=image)
+        return Response(scanned_doc.tobytes(deflate=True), media_type="application/pdf")
+
+
+@api.post("/api/simulation/trace")
+def simulation_trace(proposal: Proposal):
+    fields = ("title", "problem", "abstract", "objectives", "methodology", "technologies", "outcomes")
+    values = proposal.model_dump()
+    query = "\n".join(", ".join(values[key]) if isinstance(values[key], list) else values[key] for key in fields)
+    if not query.strip():
+        raise HTTPException(422, "No searchable text was extracted.")
+    trace = {}
+    with database.connect() as db:
+        results = retrieval.search(db, proposal.dataset, query, limit=12, trace=trace)
+        bands = thresholds(db)
+    for result in results:
+        score = result["semantic"]
+        result["assessment"] = ("Substantial overlap requiring review" if score >= bands["high"] else
+                                "Some conceptual overlap" if score >= bands["medium"] else "Low apparent overlap")
+    return {**trace, "results": results, "thresholds": bands, "engine": retrieval.ENGINE,
+            "dataset": proposal.dataset, "query": query}
 
 
 def consume_draft(db, draft_id, user):
