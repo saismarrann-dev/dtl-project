@@ -1,8 +1,8 @@
 # Demonstration walkthrough
 
-Run `./scripts/start.sh --demo`. Sign in with the demo accounts listed in the README and start with **Synthetic demo** in the workspace header. The 266 projects and their source documents are generated examples. The **Institutional archive** starts empty and accepts authorized documents.
+Run `./scripts/start.sh --demo`. Sign in with the demo accounts listed in the README and start with **Synthetic demo** in the workspace header. The 398 projects and their source documents are generated examples. The **Institutional archive** starts empty and accepts authorized documents.
 
-1. **Discover a concept.** Search `reduce food wastage in hostels`. Open a Surplus Meal Redistribution result and expand **Why this matched**. Inspect the normalized shared concepts, vector cosine, and source passage. Apply the Electronics department filter and compare the results.
+1. **Discover a concept.** Search `reduce food wastage in hostels`. Open a Surplus Meal Redistribution result and expand **Why this matched**. Inspect the normalized shared concepts, vector cosine, and source passage. Apply the CD branch filter and compare the results.
 2. **Review overlap.** Open Similarity Lab and enter the title `Campus meal recovery` and the problem `Reduce food wastage in hostels and share surplus meals`. Use `Forecast demand and dispatch meal donations` as the methodology. Analyze, open the first candidate, and inspect the comparison and retrieved excerpts. Save a changed proposal via **Analyze a revision**.
 3. **Build an extension.** Open an archived candidate, then select **Explore extensions**. Inspect the named limitation and future-work passage. Create an editable roadmap, define a validation plan, and save it. Use the saved roadmap list to reopen it.
 4. **Explore across departments.** Open Knowledge Universe, find a project or theme, and choose a project to isolate its neighborhood. Use the academic-year slider to investigate older work. Cross-department links are inferred from vectors. Recorded extensions use a separate relationship type and color. Check the 2D mode and Semantic landscape views.

@@ -4,7 +4,7 @@
 
 The frontend uses React, TypeScript, Vite, React Router and Lucide. FastAPI serves the API and the compiled frontend. The spatial view uses a WebGL point layer with Canvas connection styling. When WebGL is unavailable, Canvas also draws the points. The chart and graph routes load their visualization code on demand.
 
-SQLite stores projects, original documents, source chunks, drafts, FTS5 text, versioned report payloads, confirmed relationships, extension roadmaps, survey observations and model settings. Project metadata is typed with Pydantic and stored as a JSON record linked to the source tables. Indexed content and projections have separate scopes for institutional and synthetic data. The seed generates 16 topic families with 16 study designs each and adds recorded demo-only extension chains.
+SQLite stores projects, original documents, source chunks, drafts, FTS5 text, versioned report payloads, confirmed relationships, extension roadmaps, survey observations and model settings. Project metadata is typed with Pydantic and stored as a JSON record linked to the source tables. Indexed content and projections have separate scopes for institutional and synthetic data. The seed generates 88 project families across 11 topics and adds recorded demo-only extension chains.
 
 ## Ingestion and source grounding
 
@@ -21,4 +21,4 @@ The API calculates document-vector relationships, identifies similarity communit
 
 ## Local access and data lifecycle
 
-The demonstrator binds to loopback and provides single-user local access. Reports, research logs and roadmaps persist in the configured SQLite file. Bookmark state and the selected archive persist in the browser. Search trails are opt-in and can be cleared in Settings. Authentication, permission management and production deployment remain future institutional work.
+The demonstrator binds to loopback and supports student, faculty and administrator accounts. Reports, research logs and roadmaps persist in the configured SQLite file. Bookmark state and the selected archive persist in the browser. Search trails are opt-in and can be cleared in Settings. Campus identity integration and production deployment remain future institutional work.

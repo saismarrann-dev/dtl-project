@@ -1,7 +1,7 @@
 import type { Graph } from './api';
 
 export const BRANCHES=['CSE','CI','CD','CY','ECE','ETE','Chemical','Civil','Mechanical'];
-export const SUBJECTS=['ADLD','DTL','DSA','Main EL','Material Science','Bio-Inspired','Environmental','C PBL','Python PBL','Capstone','Thesis','Other'];
+export const SUBJECTS=['ADLD','DTL','DSA','Main EL','Material Science','Bio-Inspired','Environmental','C PBL','Python PBL','Capstone','Thesis','Research Project','Other'];
 export const TOPICS=['Algorithms & Systems','Applied AI','Bio-Inspired Engineering','Built Environment','Circuits & Embedded','Data & Analytics','Human-Centered Design','Materials & Manufacturing','Networks & Signals','Security & Privacy','Sustainability'];
 export const SEMESTERS=[1,2,3,4,5,6,7,8];
 export type CurriculumScope={subject:string;semester:string};

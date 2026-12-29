@@ -29,7 +29,7 @@ Open [Episteme](http://127.0.0.1:8000). Choose a role on the sign-in screen.
 | Faculty | `demo-faculty` | `Episteme-faculty-2026` |
 | Admin | `demo-admin` | `Episteme-admin-2026` |
 
-Demo mode binds to loopback and uses a separate `data/demo.sqlite3` with 266 synthetic projects. Project Archive and Discover both support branch, project topic, subject, and semesters 1–8. Knowledge Universe adds a 3D curriculum map, and Research Observatory adds rotatable project counts by subject and semester.
+Demo mode binds to loopback and uses a separate `data/demo.sqlite3` with 398 synthetic projects. Project Archive and Discover both support branch, project topic, subject, and semesters 1–8. Knowledge Universe adds a 3D curriculum map, and Research Observatory adds rotatable project counts by subject and semester.
 
 Students upload a PDF, DOCX, TXT, or Markdown report, confirm subject and semester, and submit it. Faculty can approve it into the institutional archive or return it with feedback. Admins can provision accounts, stage imports, and rebuild the index. Each signed-in user can change their password from the profile link in the header.
 
@@ -46,7 +46,7 @@ export EPISTEME_NO_DEMO=1
 
 Create student and faculty accounts under **Administration → Accounts** (the Accounts link is in the System navigation group). The CLI can also provision accounts. The app hashes passwords with scrypt and stores revocable, HTTP-only sessions. Use HTTPS with `EPISTEME_SECURE_COOKIE=1` when hosting the institutional instance. Institutional hosting, college identity-provider integration, real-record onboarding, and a pilot require the institution's infrastructure and approval.
 
-The package includes a compiled frontend and the previous synthetic SQLite snapshot. Existing project records are preserved. Earlier institutional records with no subject or semester remain browsable under the All filters until staff tags them.
+The startup script builds a missing frontend and seeds synthetic records on first run. Rebuild with `npm run build --prefix frontend` after pulling changes. Earlier institutional records with no subject or semester remain browsable under the All filters until staff tags them.
 For frontend development, start the backend and then run `npm ci` and `npm run dev` in `frontend`. The Vite development port defaults to 5173 and proxies the API to port 8000. Run `npm run build` to refresh the compiled frontend. The API documentation is available at [Swagger UI](http://127.0.0.1:8000/docs).
 
 ## Retrieval and optional dependencies
@@ -55,7 +55,7 @@ The default offline engine uses SQLite FTS5, archive-fitted latent semantic anal
 
 To use a sentence-transformer and FAISS, install `backend/requirements-semantic.txt` in a Python version supported by those packages. Set `EPISTEME_MODEL=sentence-transformers/all-MiniLM-L6-v2` or point it at a downloaded local model directory. Startup needs the model files available locally or access to download them on first use. The index rebuilds when the model identity changes. Use `backend/.env` with the configuration keys in `.env.example`.
 
-The evidence digest works locally using retrieved excerpts and their source locations. An explicitly configured OpenAI-compatible endpoint can select the excerpts shown. Only configure a remote endpoint when the queries and document excerpts may be sent to it. Optional scanned-page OCR requires PyMuPDF, Tesseract and installed language data. Set `EPISTEME_OCR=1`.
+The evidence digest works locally using retrieved excerpts and their source locations. An explicitly configured OpenAI-compatible endpoint can select the excerpts shown. Only configure a remote endpoint when the queries and document excerpts may be sent to it. Optional scanned-page OCR requires PyMuPDF, Tesseract and installed language data. Textless PDF pages use OCR automatically when Tesseract is available. Set `EPISTEME_OCR=0` to disable it.
 
 ## Demonstration and verification
 
@@ -75,3 +75,11 @@ python -m app.evaluate --output ../docs/retrieval-results.json
 ```
 
 To run the browser suite against the running app, start the application in demo mode, enter `frontend/e2e`, run `npm install` and `npx playwright install chromium`, then run `npm test`. Use a disposable database for the browser tests because they save demo analyses and roadmaps.
+
+## Two-document walkthrough
+
+Open **Similarity Lab → Try shuttle example → Check synthetic demo**. For the institutional flow, choose **Use institutional archive**, upload the initial abstract and reference paper, and select **Extract both files**. Expand each file to inspect source passages and OCR page numbers. Review the merged fields and edit in the form as needed. Checking the archive saves a report. A faculty-approved project is needed for an institutional match. Shared reference text can inflate similarity. Faculty decide whether overlap is meaningful.
+
+[Project folders](projects/demo-documents.zip) contain a report, abstract and short synthetic paper for each project, grouped by domain. These are fictional study protocols. The same documents are downloadable on each demo project page. Regenerate with `cd backend && python -m app.export_demo`. Demo upgrades refresh generated project files. Back up edited demo records first.
+
+For a local language-model evidence selector in Discover, install backend/requirements-semantic.txt and set `EPISTEME_LOCAL_SELECTOR=google/flan-t5-small`. This setting takes precedence over the remote selector. Model weights download on first use or can be supplied by local directory. The basic app still runs without model downloads. On macOS, install Tesseract and English data for scanned pages. The Docker backend includes both.

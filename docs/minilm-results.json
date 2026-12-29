@@ -1,0 +1,696 @@
+{
+  "model": "sentence-transformers/all-MiniLM-L6-v2",
+  "dataset": "Synthetic demonstration",
+  "k": 5,
+  "cases": [
+    {
+      "query": "Redistribute leftover food from hostel kitchens",
+      "direct_topic": "Surplus Meal Redistribution",
+      "partial_topic": "",
+      "filters": {},
+      "modes": {
+        "keyword": {
+          "precision": 0.4,
+          "recall": 0.5,
+          "mrr": 1.0,
+          "ndcg": 0.5413996682199069,
+          "ranked_project_ids": [
+            263,
+            368,
+            310,
+            4,
+            265
+          ]
+        },
+        "semantic": {
+          "precision": 0.6,
+          "recall": 0.75,
+          "mrr": 1.0,
+          "ndcg": 0.8318724637288825,
+          "ranked_project_ids": [
+            263,
+            265,
+            264,
+            393,
+            395
+          ]
+        },
+        "hybrid": {
+          "precision": 0.4,
+          "recall": 0.5,
+          "mrr": 1.0,
+          "ndcg": 0.6366824387328316,
+          "ranked_project_ids": [
+            263,
+            265,
+            310,
+            368,
+            4
+          ]
+        }
+      }
+    },
+    {
+      "query": "Camera based waste segregation",
+      "direct_topic": "Intelligent Waste Classification",
+      "partial_topic": "Multiclass visual sorting",
+      "filters": {},
+      "modes": {
+        "keyword": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            279,
+            280,
+            281,
+            282,
+            283
+          ]
+        },
+        "semantic": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            280,
+            284,
+            279,
+            283,
+            282
+          ]
+        },
+        "hybrid": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            280,
+            279,
+            284,
+            281,
+            283
+          ]
+        }
+      }
+    },
+    {
+      "query": "Forecast irrigation needs from rainfall and moisture",
+      "direct_topic": "Soil Moisture Forecasting",
+      "partial_topic": "",
+      "filters": {},
+      "modes": {
+        "keyword": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            327,
+            328,
+            329,
+            330,
+            331
+          ]
+        },
+        "semantic": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            332,
+            330,
+            329,
+            331,
+            327
+          ]
+        },
+        "hybrid": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            327,
+            330,
+            329,
+            332,
+            328
+          ]
+        }
+      }
+    },
+    {
+      "query": "How long will students wait to board the bus?",
+      "direct_topic": "Campus Shuttle Queue Estimator",
+      "partial_topic": "Job queue comparison",
+      "filters": {},
+      "modes": {
+        "keyword": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "mrr": 0,
+          "ndcg": 0.0,
+          "ranked_project_ids": [
+            319,
+            314,
+            388,
+            27,
+            85
+          ]
+        },
+        "semantic": {
+          "precision": 0.8,
+          "recall": 0.6666666666666666,
+          "mrr": 1.0,
+          "ndcg": 0.8539316501572936,
+          "ranked_project_ids": [
+            271,
+            269,
+            272,
+            319,
+            268
+          ]
+        },
+        "hybrid": {
+          "precision": 0.4,
+          "recall": 0.3333333333333333,
+          "mrr": 0.5,
+          "ndcg": 0.38356636737133565,
+          "ranked_project_ids": [
+            319,
+            269,
+            271,
+            85,
+            218
+          ]
+        }
+      }
+    },
+    {
+      "query": "Wearable health monitoring with pulse readings",
+      "direct_topic": "Wearable Vitals Monitoring",
+      "partial_topic": "",
+      "filters": {},
+      "modes": {
+        "keyword": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            321,
+            322,
+            323,
+            324,
+            326
+          ]
+        },
+        "semantic": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            322,
+            324,
+            325,
+            321,
+            323
+          ]
+        },
+        "hybrid": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            322,
+            321,
+            324,
+            323,
+            325
+          ]
+        }
+      }
+    },
+    {
+      "query": "Energy efficient CPU scheduling for edge devices",
+      "direct_topic": "Energy Aware Scheduling",
+      "partial_topic": "Resource-aware scheduling",
+      "filters": {},
+      "modes": {
+        "keyword": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            273,
+            274,
+            275,
+            276,
+            277
+          ]
+        },
+        "semantic": {
+          "precision": 0.8,
+          "recall": 0.6666666666666666,
+          "mrr": 0.5,
+          "ndcg": 0.773893196484256,
+          "ranked_project_ids": [
+            16,
+            277,
+            273,
+            276,
+            274
+          ]
+        },
+        "hybrid": {
+          "precision": 0.8,
+          "recall": 0.6666666666666666,
+          "mrr": 1.0,
+          "ndcg": 0.9026211001048624,
+          "ranked_project_ids": [
+            273,
+            277,
+            274,
+            16,
+            276
+          ]
+        }
+      }
+    },
+    {
+      "query": "Measure fissure width in concrete using images",
+      "direct_topic": "Structural Crack Monitoring",
+      "partial_topic": "Crack width visual audit",
+      "filters": {
+        "department": "Civil"
+      },
+      "modes": {
+        "keyword": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            307,
+            303,
+            304,
+            305,
+            306
+          ]
+        },
+        "semantic": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            307,
+            304,
+            306,
+            303,
+            308
+          ]
+        },
+        "hybrid": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            307,
+            304,
+            303,
+            306,
+            305
+          ]
+        }
+      }
+    },
+    {
+      "query": "Track fine particle pollution using ESP32",
+      "direct_topic": "Particulate Exposure Map",
+      "partial_topic": "",
+      "filters": {
+        "department": "ECE"
+      },
+      "modes": {
+        "keyword": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            392,
+            387,
+            388,
+            389,
+            390
+          ]
+        },
+        "semantic": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            389,
+            390,
+            387,
+            392,
+            388
+          ]
+        },
+        "hybrid": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            389,
+            392,
+            387,
+            390,
+            388
+          ]
+        }
+      }
+    },
+    {
+      "query": "Send messages without internet over Bluetooth",
+      "direct_topic": "Offline message relay",
+      "partial_topic": "",
+      "filters": {
+        "department": "ETE"
+      },
+      "modes": {
+        "keyword": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            363,
+            364,
+            365,
+            366,
+            367
+          ]
+        },
+        "semantic": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            365,
+            367,
+            368,
+            364,
+            366
+          ]
+        },
+        "hybrid": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            365,
+            364,
+            363,
+            367,
+            368
+          ]
+        }
+      }
+    },
+    {
+      "query": "Recycled plastic filament diameter variation",
+      "direct_topic": "Recycled filament consistency",
+      "partial_topic": "",
+      "filters": {
+        "subject": "Material Science"
+      },
+      "modes": {
+        "keyword": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            351,
+            352,
+            353,
+            354,
+            355
+          ]
+        },
+        "semantic": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            351,
+            352,
+            355,
+            356,
+            354
+          ]
+        },
+        "hybrid": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            351,
+            352,
+            355,
+            353,
+            354
+          ]
+        }
+      }
+    },
+    {
+      "query": "Book shared equipment without reservation conflicts",
+      "direct_topic": "Lab equipment booking",
+      "partial_topic": "",
+      "filters": {
+        "subject": "DTL"
+      },
+      "modes": {
+        "keyword": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            345,
+            347,
+            348,
+            346,
+            349
+          ]
+        },
+        "semantic": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            345,
+            349,
+            346,
+            347,
+            350
+          ]
+        },
+        "hybrid": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            345,
+            347,
+            349,
+            346,
+            348
+          ]
+        }
+      }
+    },
+    {
+      "query": "Pads that grip like gecko feet",
+      "direct_topic": "Gecko adhesion study",
+      "partial_topic": "",
+      "filters": {},
+      "modes": {
+        "keyword": {
+          "precision": 0.6,
+          "recall": 0.5,
+          "mrr": 0.3333333333333333,
+          "ndcg": 0.4468535299918564,
+          "ranked_project_ids": [
+            235,
+            238,
+            291,
+            292,
+            293
+          ]
+        },
+        "semantic": {
+          "precision": 0.6,
+          "recall": 0.5,
+          "mrr": 0.3333333333333333,
+          "ndcg": 0.4468535299918564,
+          "ranked_project_ids": [
+            235,
+            238,
+            296,
+            295,
+            291
+          ]
+        },
+        "hybrid": {
+          "precision": 0.6,
+          "recall": 0.5,
+          "mrr": 0.3333333333333333,
+          "ndcg": 0.4468535299918564,
+          "ranked_project_ids": [
+            235,
+            238,
+            291,
+            292,
+            296
+          ]
+        }
+      }
+    },
+    {
+      "query": "Revoke permissions in a consent dashboard",
+      "direct_topic": "Consent withdrawal workflow",
+      "partial_topic": "Readable data consent forms",
+      "filters": {},
+      "modes": {
+        "keyword": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "mrr": 0,
+          "ndcg": 0.0,
+          "ranked_project_ids": [
+            90,
+            76,
+            74,
+            75,
+            77
+          ]
+        },
+        "semantic": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            376,
+            379,
+            380,
+            378,
+            377
+          ]
+        },
+        "hybrid": {
+          "precision": 0.8,
+          "recall": 0.6666666666666666,
+          "mrr": 1.0,
+          "ndcg": 0.830419897363192,
+          "ranked_project_ids": [
+            376,
+            379,
+            90,
+            375,
+            378
+          ]
+        }
+      }
+    },
+    {
+      "query": "Storage capacity for rooftop runoff",
+      "direct_topic": "Rainwater storage sizing",
+      "partial_topic": "",
+      "filters": {},
+      "modes": {
+        "keyword": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            309,
+            310,
+            311,
+            312,
+            313
+          ]
+        },
+        "semantic": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            309,
+            310,
+            314,
+            313,
+            311
+          ]
+        },
+        "hybrid": {
+          "precision": 1.0,
+          "recall": 0.8333333333333334,
+          "mrr": 1.0,
+          "ndcg": 1.0,
+          "ranked_project_ids": [
+            309,
+            310,
+            311,
+            314,
+            313
+          ]
+        }
+      }
+    }
+  ],
+  "records": 398,
+  "macro_average": {
+    "keyword": {
+      "precision": 0.7857,
+      "recall": 0.6667,
+      "mrr": 0.8095,
+      "ndcg": 0.7849
+    },
+    "semantic": {
+      "precision": 0.9143,
+      "recall": 0.7798,
+      "mrr": 0.9167,
+      "ndcg": 0.9219
+    },
+    "hybrid": {
+      "precision": 0.8571,
+      "recall": 0.7262,
+      "mrr": 0.9167,
+      "ndcg": 0.8714
+    }
+  }
+}

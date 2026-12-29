@@ -11,18 +11,21 @@ from .retrieval import ENGINE, search
 # Each case names topic families whose source documents were inspected in the demo generator.
 # A direct family is grade 2. A neighboring topic is grade 1. Unlisted families are grade 0.
 CASES = [
-    ("Reduce food wastage in hostels by sharing leftover food", "Surplus Meal Redistribution", "Intelligent Waste Classification", {}),
-    ("Sorting rubbish with an internet of things prototype", "Intelligent Waste Classification", "", {}),
-    ("Forecast when to water crops with wireless devices", "Soil Moisture Forecasting", "Crop Disease Screening", {}),
-    ("Follow flows between cryptocurrency addresses", "Ledger Attribution Workbench", "Verifiable Credential Ledger", {}),
-    ("Wearable health monitoring for community patients", "Wearable Vitals Monitoring", "Medication Adherence Diary", {}),
-    ("Energy-efficient process scheduling on an edge device", "Energy Aware Scheduling", "Adaptive Memory Allocator", {}),
-    ("Image-based fissure measurement in reinforced structures", "Structural Crack Monitoring", "Bridge Vibration Sensing", {}),
-    ("Track fine particle pollution in streets with ESP32", "Particulate Exposure Map", "Water Quality Probe", {}),
-    ("Waste classification with camera sensors in another department", "Intelligent Waste Classification", "", {"department":"Civil"}),
-    ("Share surplus meals in an electronics project", "Surplus Meal Redistribution", "", {"department":"Electronics"}),
+    ("Redistribute leftover food from hostel kitchens", "Surplus Meal Redistribution", "", {}),
+    ("Camera based waste segregation", "Intelligent Waste Classification", "Multiclass visual sorting", {}),
+    ("Forecast irrigation needs from rainfall and moisture", "Soil Moisture Forecasting", "", {}),
+    ("How long will students wait to board the bus?", "Campus Shuttle Queue Estimator", "Job queue comparison", {}),
+    ("Wearable health monitoring with pulse readings", "Wearable Vitals Monitoring", "", {}),
+    ("Energy efficient CPU scheduling for edge devices", "Energy Aware Scheduling", "Resource-aware scheduling", {}),
+    ("Measure fissure width in concrete using images", "Structural Crack Monitoring", "Crack width visual audit", {"department":"Civil"}),
+    ("Track fine particle pollution using ESP32", "Particulate Exposure Map", "", {"department":"ECE"}),
+    ("Send messages without internet over Bluetooth", "Offline message relay", "", {"department":"ETE"}),
+    ("Recycled plastic filament diameter variation", "Recycled filament consistency", "", {"subject":"Material Science"}),
+    ("Book shared equipment without reservation conflicts", "Lab equipment booking", "", {"subject":"DTL"}),
+    ("Pads that grip like gecko feet", "Gecko adhesion study", "", {}),
+    ("Revoke permissions in a consent dashboard", "Consent withdrawal workflow", "Readable data consent forms", {}),
+    ("Storage capacity for rooftop runoff", "Rainwater storage sizing", "", {}),
 ]
-
 
 def score(ids, judgments, k):
     grades = [judgments.get(i, 0) for i in ids[:k]]
@@ -43,10 +46,13 @@ def evaluate(k=5):
     result = {"model":ENGINE,"dataset":"Synthetic demonstration","k":k,"cases":[]}
     with connect() as db:
         items = projects(db,"demo")
+        result["records"] = len(items)
         for query, direct, partial, filters in CASES:
-            items_in_scope = [p for p in items if not filters or p["department"] == filters["department"]]
-            judgments = {p["id"]:2 if p["title"].startswith(direct+":") else
-                         1 if partial and p["title"].startswith(partial+":") else 0 for p in items_in_scope}
+            items_in_scope = [p for p in items if all(p[k] == v for k,v in filters.items())]
+            judgments = {p["id"]:2 if p["title"].partition(" — ")[0] == direct else
+                         1 if partial and p["title"].partition(" — ")[0] == partial else 0 for p in items_in_scope}
+            if 2 not in judgments.values() or (partial and 1 not in judgments.values()):
+                raise ValueError(f"Missing benchmark family for {query}")
             row = {"query":query,"direct_topic":direct,"partial_topic":partial,"filters":filters,"modes":{}}
             for mode in ("keyword","semantic","hybrid"):
                 hits = search(db,"demo",query,filters,mode,k)
@@ -64,7 +70,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output",type=Path)
     args = parser.parse_args()
-    rendered = json.dumps(evaluate(),indent=2)
+    import tempfile
+    from . import database
+    with tempfile.TemporaryDirectory() as directory:
+        database.PATH = Path(directory) / "benchmark.sqlite"
+        rendered = json.dumps(evaluate(),indent=2)
     if args.output:
         args.output.write_text(rendered+"\n",encoding="utf-8")
     else:

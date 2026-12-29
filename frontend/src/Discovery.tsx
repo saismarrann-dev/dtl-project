@@ -57,7 +57,7 @@ export function Overview(){
   </>;
 }
 
-const filterNames:Record<string,string>={year:'Academic year',category:'Category',technologies:'Technology',supervisor:'Supervisor'};
+const filterNames:Record<string,string>={year:'Academic year',technologies:'Technology',supervisor:'Supervisor'};
 export function Discover(){
   const {user}=useAuth();
   const {dataset}=useArchive(); const [params,setParams]=useSearchParams();

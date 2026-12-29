@@ -4,7 +4,7 @@ from pathlib import Path
 from .database import connect, save_project
 from .ingestion import extract
 
-VERSION = "curriculum-archive-v3"
+VERSION = "curriculum-archive-v4"
 
 
 def records():
@@ -15,7 +15,7 @@ def records():
         for variant, setting in enumerate(settings.split("; ")):
             semester = semesters[(index + variant) % len(semesters)]
             year = 2021 + (index + variant * 2) % 6
-            category = subject if subject in ("Capstone", "Thesis") else "Experiential Learning"
+            category = subject if subject in ("Capstone", "Thesis", "Research Project") else "Experiential Learning"
             project_title = f"{title} — {setting[0].upper()}{setting[1:]}"
             text = f"""Title: {project_title}
 Branch: {branch}
@@ -37,6 +37,17 @@ Future scope: Repeat the comparison in a second setting and report how changes i
             yield index, variant, f"demo-{index:02d}-{variant + 1:02d}.txt", text.encode()
 
 
+def companions(m):
+    header = f"{m['title']}\nSynthetic project · {m['department']} · Semester {m['semester']} · {m['subject']} · {m['theme']}\n"
+    return {
+        "abstract.txt": header + "\nAbstract: " + m["abstract"],
+        "paper.md": "# " + header + "\n" + "\n\n".join(
+            f"## {k.replace('_',' ').title()}\n{m[k]}" for k in
+            ("abstract","problem","objectives","methodology","outcomes","limitations","future_scope")
+        ) + "\n\n## Technologies\n" + ", ".join(m["technologies"]),
+    }
+
+
 def seed():
     if os.getenv("EPISTEME_NO_DEMO") == "1":
         return
@@ -44,18 +55,21 @@ def seed():
         db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT 1 FROM settings WHERE key=?", (VERSION,)).fetchone():
             return
-        existing = iter(row[0] for row in db.execute("SELECT id FROM projects WHERE dataset='demo' ORDER BY id"))
-        db.execute("""DELETE FROM relationships
-            WHERE evidence = 'Explicit relationship in the synthetic demonstration scenario.'
-              AND source IN (SELECT id FROM projects WHERE dataset='demo')""")
+        existing = {row[0]:row[1] for row in db.execute("""
+            SELECT d.filename, p.id FROM documents d JOIN projects p ON p.id=d.project_id
+            WHERE p.dataset='demo' AND d.filename LIKE 'demo-%.txt' AND p.title LIKE '% — %'
+            AND json_extract(p.metadata,'$.authors[0]') LIKE 'Demo team %'""")}
         previous = None
         for index, variant, filename, original in records():
             record = extract(filename, original)
-            reusable = next(existing, None)
+            reusable = existing.get(filename)
             if reusable is not None:
                 db.execute("DELETE FROM documents WHERE project_id=?", (reusable,))
                 db.execute("DELETE FROM chunks WHERE project_id=?", (reusable,))
             identifier = save_project(db, record["metadata"], "demo", record["chunks"], filename, original, reusable)
+            for name, content in companions(record["metadata"]).items():
+                db.execute("INSERT INTO documents(project_id,filename,original) VALUES(?,?,?)",
+                           (identifier, filename[:-4]+"-"+name, content.encode()))
             if variant:
                 db.execute("INSERT OR IGNORE INTO relationships VALUES(?,?,?,?,1)",
                            (identifier, previous, "EXTENDS",

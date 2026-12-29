@@ -66,7 +66,7 @@ blockquote p,blockquote cite{color:#3f584a}
 .tab-bar button,.filter-caption,.tab-bar button.active,.nav-label{color:#355747}
 .tab-bar button.active,.tag-row span{background:#e3ebd9}
 .tab-bar button{border-color:#c5cec1;background:#f7f8f0}
-.archive-facets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:12px;align-items:end;padding:15px 0;border-block:1px solid var(--line);margin-bottom:16px}
+.archive-facets{display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) auto;gap:12px;align-items:end;padding:15px 0;border-block:1px solid var(--line);margin-bottom:16px}
 .archive-facets label{font:600 .76rem var(--mono);text-transform:uppercase;letter-spacing:.04em}
 .archive-facets select{width:100%;font:400 .92rem system-ui;letter-spacing:normal}
 .archive-facets select option:disabled{color:#68776d}
@@ -98,3 +98,23 @@ blockquote p,blockquote cite{color:#3f584a}
 .graph-legend,.chart-svg text{color:#405c4c;fill:#405c4c}
 .archive-facets select:focus{border-color:#6c9278}
 @media(max-width:780px){.filter-panel .archive-facets{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr))}}
+.doc-check{padding:clamp(16px,3vw,32px);margin-bottom:24px;overflow-wrap:anywhere}
+.doc-check p{line-height:1.55;max-width:90ch;margin:12px 0}
+.doc-actions,.doc-pair{display:flex;gap:12px;flex-wrap:wrap;margin:16px 0}
+.doc-pair label{position:relative;flex:1 1 235px;min-width:0;border:1px dashed #74927d;background:#f1f5ed;color:#213f32;border-radius:12px;padding:18px;cursor:pointer;font-weight:600}
+.doc-pair label:focus-within,.doc-pair label:hover{outline:2px solid #71947b}
+.doc-pair input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.doc-pair span{display:block;font-weight:400;font-size:14px;margin-top:8px}
+.doc-step{border-left:3px solid #71947b;padding:12px 16px;margin-top:10px}
+.doc-step summary{cursor:pointer;font-weight:600}
+.doc-preview{max-height:260px;overflow:auto}
+.doc-hit{padding:16px 0;border-top:1px solid var(--line);margin:12px 0}
+.doc-hit meter{display:block;width:min(360px,100%);margin:8px 0}
+.doc-progress{padding:12px;background:#e1edd6;color:#244634}
+@media(prefers-reduced-motion:no-preference){
+.doc-step,.doc-hit{animation:doc-in .45s ease-out both}
+.doc-hit:nth-of-type(2){animation-delay:.15s}.doc-hit:nth-of-type(3){animation-delay:.3s}
+.doc-progress{animation:scan 1.3s ease-in-out infinite alternate}
+@keyframes doc-in{from{opacity:0;transform:translateY(8px)}}
+@keyframes scan{from{box-shadow:inset 3px 0 #658451}to{box-shadow:inset 18px 0 #658451}}
+}

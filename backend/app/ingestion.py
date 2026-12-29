@@ -2,6 +2,7 @@ import io
 import os
 import re
 import subprocess
+import shutil
 import sys
 import tempfile
 import zipfile
@@ -73,7 +74,7 @@ class Metadata(BaseModel):
         return value.strip()
 
 
-def pdf_pages(data):
+def pdf_pages(data, ocr_pages):
     try:
         import pymupdf
     except ImportError:
@@ -94,19 +95,25 @@ def pdf_pages(data):
         pages = []
         for page in doc:
             text = page.get_text()
-            if not text.strip() and os.getenv("EPISTEME_OCR") == "1":
-                text = page.get_text(textpage=page.get_textpage_ocr(language=os.getenv("EPISTEME_OCR_LANGUAGE", "eng"), dpi=180))
+            if not text.strip() and os.getenv("EPISTEME_OCR", "auto") != "0" and (os.getenv("EPISTEME_OCR") == "1" or shutil.which("tesseract")):
+                try:
+                    text = page.get_text(textpage=page.get_textpage_ocr(
+                        language=os.getenv("EPISTEME_OCR_LANGUAGE", "eng"), dpi=180, full=True))
+                    ocr_pages.append(page.number + 1)
+                except RuntimeError as exc:
+                    raise ValueError("OCR unavailable. Check Tesseract and its language files.") from exc
             pages.append(text)
         return pages
 
 
 def extract(filename, data):
+    ocr_pages = []
     suffix = Path(filename).suffix.lower()
     if len(data) > MAX_BYTES:
         raise ValueError("The maximum document size is 12 MiB.")
     if suffix == ".pdf":
         try:
-            sources = [(f"Page {i + 1}", page) for i, page in enumerate(pdf_pages(data))]
+            sources = [(f"Page {i + 1}", page) for i, page in enumerate(pdf_pages(data, ocr_pages))]
         except (RuntimeError, subprocess.SubprocessError, OSError) as exc:
             raise ValueError("PDF text could not be extracted. Check the file or install PyMuPDF.") from exc
     elif suffix == ".docx":
@@ -159,7 +166,9 @@ def extract(filename, data):
         value = topics.get(normalize_subject(values.get("subject", "")))
         if value:
             values["theme"] = value
-    return {"metadata": Metadata(**values).model_dump(), "chunks": chunks, "text": text, "filename": filename}
+    return {"metadata": Metadata(**values).model_dump(), "chunks": chunks, "text": text, "filename": filename,
+            "ocr_pages":ocr_pages, "source_count":len(sources),
+            "empty_pages":[i for i,(_,body) in enumerate(sources,1) if not body.strip()]}
 
 
 def section_chunks(sources):

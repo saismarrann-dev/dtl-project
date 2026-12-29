@@ -18,7 +18,8 @@ def analyze(db, dataset, proposal, thresholds, owner_id=None):
         result["methods_shared"] = sorted(set(terms(proposal["methodology"])) & set(terms(archived["methodology"])))
         result["proposal_only"] = sorted(set(terms(proposal["methodology"]+" "+proposal["objectives"]+" "+" ".join(proposal["technologies"])))
                                        - set(terms(archived["methodology"]+" "+archived["objectives"]+" "+" ".join(archived["technologies"]))))[:12]
-    report = {"dataset":dataset, "proposal":proposal, "results":results, "thresholds":thresholds,
+    report = {"archive_count":db.execute("SELECT COUNT(*) FROM projects WHERE dataset=?", (dataset,)).fetchone()[0],
+              "dataset":dataset, "proposal":proposal, "results":results, "thresholds":thresholds,
               "previous":proposal.get("previous")}
     report["id"] = db.execute("INSERT INTO reports(payload,owner_id) VALUES(?,?)", (json.dumps(report), owner_id)).lastrowid
     return report

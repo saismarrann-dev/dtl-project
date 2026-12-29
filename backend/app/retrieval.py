@@ -85,7 +85,7 @@ class VectorIndex:
             if term in words:
                 index = words[term]
                 weighted[index] = (1 + np.log(count)) * idf[index]
-        return normalize(weighted @ basis)
+        return normalize(weighted @ basis if basis.size else weighted)
 
     def scores(self, query):
         vector = self.embed(query)
@@ -123,6 +123,9 @@ def fit(texts):
                 matrix[i, vocabulary[word]] = count
     idf = np.log((1 + len(texts)) / (1 + (matrix > 0).sum(axis=0))) + 1
     matrix = normalize(np.log1p(matrix) * idf)
+    # A one-record LSA projection collapses any shared word into a perfect match.
+    if len(texts) < 8:
+        return matrix, (vocabulary, idf, np.empty((0,0)))
     eig, left = np.linalg.eigh(matrix @ matrix.T)
     chosen = np.flatnonzero(eig > 1e-9)[-min(112, len(texts)):]
     basis = matrix.T @ (left[:, chosen] / np.sqrt(eig[chosen]))
@@ -138,7 +141,7 @@ def snapshot(db, dataset):
              WHERE projects.dataset=? ORDER BY chunks.id""", (dataset,)):
             chunks.setdefault(row["project_id"], []).append(dict(row))
     material = [project_text(p) + " " + " ".join(c["text"] for c in chunks.get(p["id"], []))[:21000] for p in items]
-    key_payload = [ENGINE, "lsa-v1", [p["id"] for p in items], material]
+    key_payload = [ENGINE, "lsa-v2", [p["id"] for p in items], material]
     fingerprint = hashlib.sha256(json.dumps(key_payload).encode()).hexdigest()
     with LOCK:
         current = CACHE.get(dataset)

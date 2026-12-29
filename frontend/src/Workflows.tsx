@@ -1,3 +1,4 @@
+import {DocumentCheck} from "./DocumentCheck";
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, ArrowUpRight, FileUp, GitBranch, Save } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -43,6 +44,7 @@ export function Similarity(){
   }
   return <><Heading label="PROPOSAL REVIEW" title="Similarity Lab" description="Check a draft idea for conceptual overlap using evidence from the selected archive."
       action={active?<button className="secondary" onClick={()=>{setParams({});setProposal(initial);setEditing(false);}}>New analysis</button>:undefined}/>
+    {!active&&<DocumentCheck edit={value=>{setProposal(value);document.querySelector(".workflow-grid")?.scrollIntoView({behavior:"smooth"});}}/>}
     <div className="workflow-grid"><main>
       {(!active||editing)&&<form className="panel form-panel" onSubmit={analyze}>
         <header className="section-line"><h2>{editing?'Analyze revised proposal':'Describe your project idea'}</h2>

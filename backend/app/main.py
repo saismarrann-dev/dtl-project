@@ -140,15 +140,15 @@ def parsed(filename, data):
         raise HTTPException(422, str(exc)) from exc
 
 
-ARCHIVE_FACETS = {"department": BRANCHES, "subject": SUBJECTS, "semester": SEMESTERS, "theme": ()}
+ARCHIVE_FACETS = {"department": BRANCHES, "subject": SUBJECTS, "semester": SEMESTERS, "theme": (), "category": ()}
 
 
 @api.get("/api/projects")
 def listing(dataset: Dataset="demo", offset: int=Query(0, ge=0), limit: int=Query(24, ge=1, le=100),
-            q: str="", department: str="", theme: str="", subject: str="",
+            q: str="", category: str="", department: str="", theme: str="", subject: str="",
             semester: int | None=Query(None, ge=1, le=8)):
     scope = {"department": normalize_branch(department), "theme": theme.strip(),
-             "subject": normalize_subject(subject), "semester": semester}
+             "subject": normalize_subject(subject), "semester": semester, "category": category}
     words = q.casefold().split()
     with database.connect() as db:
         items = database.projects(db, dataset)
@@ -206,7 +206,7 @@ def upload(file: UploadFile=File(...), user=Depends(auth.current_user)):
 
 @api.post("/api/proposals/extract")
 def proposal_extract(file: UploadFile=File(...)):
-    return parsed(file.filename, file.file.read(ingestion.MAX_BYTES + 1))
+    return {**parsed(file.filename, file.file.read(ingestion.MAX_BYTES + 1)), "engine": retrieval.ENGINE}
 
 
 def consume_draft(db, draft_id, user):

@@ -2,7 +2,7 @@ import re
 
 BRANCHES = ("CSE", "CI", "CD", "CY", "ECE", "ETE", "Chemical", "Civil", "Mechanical")
 SUBJECTS = ("ADLD", "DTL", "DSA", "Main EL", "Material Science", "Bio-Inspired", "Environmental",
-            "C PBL", "Python PBL", "Capstone", "Thesis", "Other")
+            "C PBL", "Python PBL", "Capstone", "Thesis", "Research Project", "Other")
 SEMESTERS = tuple(range(1, 9))
 
 

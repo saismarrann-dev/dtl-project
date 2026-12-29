@@ -1,14 +1,14 @@
 import { RotateCcw } from 'lucide-react';
 import { BRANCHES, SEMESTERS, SUBJECTS, semesterLabel } from './Curriculum';
 
-export type FacetKey = 'department' | 'semester' | 'subject' | 'theme';
+export type FacetKey = 'department' | 'semester' | 'subject' | 'theme' | 'category';
 export type Scope = Record<FacetKey, string>;
 export type Facets = Record<FacetKey, Record<string, number>>;
-export const facetKeys: FacetKey[] = ['department', 'semester', 'subject', 'theme'];
-export const emptyScope: Scope = { department: '', semester: '', subject: '', theme: '' };
+export const facetKeys: FacetKey[] = ['department', 'semester', 'subject', 'theme', 'category'];
+export const emptyScope: Scope = { department: '', semester: '', subject: '', theme: '', category: '' };
 
 export function readScope(params: URLSearchParams): Scope {
-  return { department: params.get('department') ?? '', semester: params.get('semester') ?? '',
+  return { category: params.get('category') ?? '', department: params.get('department') ?? '', semester: params.get('semester') ?? '',
     subject: params.get('subject') ?? '', theme: params.get('theme') ?? '' };
 }
 
@@ -22,7 +22,7 @@ export function ArchiveFilters({ value, counts, onChange }: {
 }) {
   const fields: [FacetKey, string, string[]][] = [
     ['department', 'Branch', BRANCHES], ['semester', 'Semester', SEMESTERS.map(String)],
-    ['subject', 'Subject', SUBJECTS], ['theme', 'Topic', []],
+    ['subject', 'Subject', SUBJECTS], ['theme', 'Topic', []], ['category', 'Project type', []],
   ];
   return <section className="archive-facets" aria-label="Project filters">
     {fields.map(([key, label, defaults]) => {
