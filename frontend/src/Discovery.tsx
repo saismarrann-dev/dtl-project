@@ -21,7 +21,7 @@ export function Overview(){
   const navigate=useNavigate();
   const {data:metrics,error}=useApi<Metrics>('/analytics/overview?dataset='+dataset);
   const {data:graph}=useApi<Graph>('/graph?dataset='+dataset);
-  function search(query:string){navigate('/discover?q='+encodeURIComponent(query));}
+  function search(query:string){navigate('/archive?view=ranked&q='+encodeURIComponent(query));}
   return <>
     <section className="hero">
       <div className="hero-content"><div className="eyebrow">{dataset==='demo'?'Synthetic demo':'Institutional archive'}</div>
@@ -58,16 +58,29 @@ export function Overview(){
 }
 
 const filterNames:Record<string,string>={year:'Academic year',technologies:'Technology',supervisor:'Supervisor'};
-export function Discover(){
+export function Archive(){
   const {user}=useAuth();
   const {dataset}=useArchive(); const [params,setParams]=useSearchParams();
   const query=params.get('q')??'';
   const [input,setInput]=useState(query);
+  const view=params.get('view')==='browse'?'browse':params.get('view')==='ranked'||query.trim()?'ranked':'browse';
+  const [savedOnly,setSavedOnly]=useState(false);
+  const [offset,setOffset]=useState(0);
+  const [comparison,setComparison]=useState<number[]>([]);
+  const saved=readCollection(user.username);
+  const listingParams=applyScope(new URLSearchParams({dataset,offset:String(offset),q:view==='browse'?query:''}),readScope(params));
+  function choose(id:number,checked:boolean){setComparison(old=>checked?[...new Set([...old,id])].slice(0,4):old.filter(x=>x!==id))}
+  useEffect(()=>{setComparison([]);setOffset(0);setSavedOnly(false)},[dataset]);
+  useEffect(()=>{setOffset(0)},[query,params.toString()]);
   const [filters,setFilters]=useState<Record<string,string>>({});
+  Object.entries(filters).forEach(([key,value])=>{if(value)listingParams.set(key,value)});
+  const {data:listing,error:listError}=useApi<ArchiveListing>(view==='browse'&&!savedOnly?'/projects?'+listingParams:null);
   const scope=readScope(params);
-  const scopeQuery=applyScope(new URLSearchParams({dataset,limit:'1'}),scope).toString();
-  const {data:facetInfo}=useApi<ArchiveListing>('/projects?'+scopeQuery);
-  function searchFor(q:string){setParams(current=>{const next=new URLSearchParams(current);if(q.trim())next.set('q',q.trim());else next.delete('q');return next;});}
+  const facetParams=applyScope(new URLSearchParams({dataset,limit:'1'}),scope);
+  Object.entries(filters).forEach(([key,value])=>{if(value)facetParams.set(key,value)});
+  const scopeQuery=facetParams.toString();
+  const {data:facetInfo}=useApi<ArchiveListing>(view==='ranked'||savedOnly?'/projects?'+scopeQuery:null);
+  function searchFor(q:string){setSavedOnly(false);setOffset(0);setParams(current=>{const next=new URLSearchParams(current);if(q.trim()){next.set('q',q.trim());next.set('view','ranked')}else{next.delete('q');next.set('view','browse')}return next;});}
   const [mode,setMode]=useState('hybrid');
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState('');
@@ -81,6 +94,7 @@ export function Discover(){
   const {data:options}=useApi<Record<string,(number|string)[]>>('/search/filters?dataset='+dataset);
   useEffect(()=>{setInput(query);addTrail(user.username,query,dataset);},[query,dataset,user.username]);
   useEffect(()=>{
+    if(view!=='ranked'||savedOnly)return;
     const request=new AbortController();
     setLoading(true);setError('');setData(null);setPreview(false);setEnhanced(false);setEnhanceRequest(0);setEnhanceError('');
     let finished=false;
@@ -90,40 +104,48 @@ export function Discover(){
       .then(result=>{if(!request.signal.aborted){finished=true;setPreview(false);setData(result);setLoading(false);}})
       .catch(e=>{if(!request.signal.aborted){setError(e.message);setLoading(false);}});
     return ()=>request.abort();
-  },[dataset,filters,mode,query,scopeQuery]);
+  },[dataset,filters,mode,query,scopeQuery,view,savedOnly]);
   useEffect(()=>{
-    if(!enhanceRequest)return;
+    if(!enhanceRequest||view!=='ranked'||savedOnly)return;
     const controller=new AbortController();setEnhancing(true);setEnhanceError('');
     api<SearchResult>('/search',{...requestBody,enhanced:true},'POST',controller.signal)
       .then(result=>{if(!controller.signal.aborted){setData(result);setEnhanced(true);setEnhancing(false)}})
       .catch(e=>{if(!controller.signal.aborted){setEnhanceError(e.message);setEnhancing(false)}});
     return ()=>{controller.abort();setEnhancing(false)};
-  },[enhanceRequest,dataset,query,scopeQuery,filters,mode]);
-  return <><Heading label="DISCOVERY"  title="Discover prior work" description="Search the archive by topic, problem, or method. Open a result to inspect the source passages."/>
+  },[enhanceRequest,dataset,query,scopeQuery,filters,mode,view,savedOnly]);
+  return <><Heading label="REPOSITORY" title="Project Archive" description="Find related prior work, browse indexed records, inspect original evidence and compare projects." action={<Link className="primary" to="/archive/upload"><FilePlus2 size={17}/> {user.role==='student'?'Submit a project':'Upload document'}</Link>}/>
     <SearchBox value={input} onChange={setInput} onSubmit={()=>searchFor(input)}/>
-    <div className="quick-search">{examples.map(q=><button key={q} onClick={()=>searchFor(q)}>{q}<ArrowUpRight size={12}/></button>)}</div>
-    <div className="discovery-grid">
-      <aside className="panel filter-panel"><h2>Refine results</h2>
-        <ArchiveFilters value={scope} counts={facetInfo?.facets} onChange={next=>setParams(current=>applyScope(new URLSearchParams(current),next))}/>{Object.entries(filterNames).map(([key,label])=><label key={key}>{label}
-        <select value={filters[key]??''} onChange={e=>setFilters({...filters,[key]:e.target.value})}><option value="">Any</option>{options?.[key]?.map(o=><option key={o}>{o}</option>)}</select></label>)}
-        <label>Retrieval mode<select value={mode} onChange={e=>setMode(e.target.value)}><option value="hybrid">Hybrid</option><option value="semantic">Semantic</option><option value="keyword">Keyword</option></select></label>
-        <button className="secondary" onClick={()=>{setParams(current=>applyScope(new URLSearchParams(current),emptyScope));setFilters({});setMode('hybrid');}}>Reset filters</button>
+    <div className="quick-search">{examples.map(q=><button key={q} onClick={()=>searchFor(q)}>{q}<ArrowUpRight size={12}/></button>)}{query&&<button onClick={()=>searchFor('')}>Clear search</button>}</div>
+    <div className="archive-view-toolbar">
+      <div className="tab-bar" aria-label="Archive view">
+        <button type="button" className={!savedOnly&&view==='browse'?'active':''} aria-pressed={!savedOnly&&view==='browse'} onClick={()=>{setSavedOnly(false);setParams(p=>{const n=new URLSearchParams(p);n.set('view','browse');return n})}}>Browse records</button>
+        <button type="button" className={!savedOnly&&view==='ranked'?'active':''} aria-pressed={!savedOnly&&view==='ranked'} onClick={()=>{setSavedOnly(false);setParams(p=>{const n=new URLSearchParams(p);n.set('view','ranked');return n})}}>Ranked search</button>
+        <button type="button" className={savedOnly?'active':''} aria-pressed={savedOnly} onClick={()=>setSavedOnly(v=>!v)}><Bookmark size={15}/> Bookmarks</button>
+      </div>
+      <Link className={'secondary '+(comparison.length<2?'disabled':'')} aria-disabled={comparison.length<2} to={comparison.length<2?'#':'/compare?ids='+comparison.join(',')}>Compare {comparison.length}/4</Link>
+    </div>
+    <ArchiveFilters value={scope} counts={view==='browse'&&!savedOnly?listing?.facets:facetInfo?.facets} onChange={next=>{setOffset(0);setParams(current=>applyScope(new URLSearchParams(current),next))}}/>
+    <details className="panel archive-advanced"><summary>Advanced filters and search history</summary><div className="archive-advanced-fields">
+        {Object.entries(filterNames).map(([key,label])=><label key={key}>{label}
+        <select aria-label={label} value={filters[key]??''} onChange={e=>{setOffset(0);setFilters({...filters,[key]:e.target.value})}}><option value="">Any</option>{options?.[key]?.map(o=><option key={o}>{o}</option>)}</select></label>)}
+        {view==='ranked'&&!savedOnly&&<label>Retrieval mode<select aria-label="Retrieval mode" value={mode} onChange={e=>setMode(e.target.value)}><option value="hybrid">Hybrid</option><option value="semantic">Semantic</option><option value="keyword">Keyword</option></select></label>}
+        <button className="secondary" onClick={()=>{setParams(current=>applyScope(new URLSearchParams(current),emptyScope));setFilters({});setMode('hybrid');setOffset(0)}}>Reset filters</button>
+    </div>
         {trails(user.username).filter(t=>t.dataset===dataset).length>0&&<details><summary>Recent searches</summary>{trails(user.username).filter(t=>t.dataset===dataset).slice(0,5).map(t=><button className="history-item" key={t.query} onClick={()=>searchFor(t.query)}>{t.query}</button>)}</details>}
-      </aside>
-      <section><div className="section-line"><h2>{preview?'Keyword matches · semantic ranking in progress':loading?'Searching archive…':(data?.results.length??0)+' results shown'}</h2>{data&&<small>{preview||mode==='keyword'?'SQLite FTS5 / BM25':data.engine}</small>}</div>
+    </details>
+    {savedOnly?<Bookmarks ids={saved} dataset={dataset} scope={scope} q={query} filters={filters}/>:view==='browse'?<><p className="archive-result-count" aria-live="polite">{listing?listing.total.toLocaleString()+' matching projects':'Updating archive…'}</p><ErrorLine error={listError}/>{listing?.items.length?<ArchiveTable items={listing.items} comparison={comparison} choose={choose}/>:<Empty>{listing?'No records match this archive view.':'Loading projects…'}</Empty>}{listing&&listing.total>24&&<div className="pagination"><button className="secondary" disabled={offset===0} onClick={()=>setOffset(v=>Math.max(0,v-24))}>Previous</button><span>{offset+1}–{Math.min(offset+24,listing.total)} of {listing.total}</span><button className="secondary" disabled={offset+24>=listing.total} onClick={()=>setOffset(v=>v+24)}>Next</button></div>}</>:<section className="archive-ranked"><div className="section-line"><h2>{preview?'Keyword matches · semantic ranking in progress':loading?'Searching archive…':(data?.results.length??0)+' results shown'}</h2>{data&&<small>{preview||mode==='keyword'?'SQLite FTS5 / BM25':data.engine}</small>}</div>
         <ErrorLine error={error}/>
         {!loading&&!error&&!data?.results.length&&<Empty>No matching projects. Try a broader topic or clear the filters.</Empty>}
         {!loading&&!error&&data?.synthesis.length?<details className="panel evidence-synthesis"><summary>Evidence digest</summary>
         {data.enhanced_available&&<button className="secondary" disabled={enhancing||enhanced} onClick={()=>setEnhanceRequest(v=>v+1)}>{enhancing?'Selecting passages…':enhanced?'AI selection requested':'Refine passages with AI'}</button>}<ErrorLine error={enhanceError}/>{data.synthesis.map((s,i)=><div key={s.id+"-"+i}><small>{s.group} · </small><Link to={'/archive/'+s.id}>{s.project}</Link><Source item={s}/></div>)}</details>:null}
-        {(!loading||preview)&&!error&&data?.results.map(hit=><SearchCard key={hit.project.id} hit={hit}/>)}
-      </section>
-    </div></>;
+        {(!loading||preview)&&!error&&data?.results.map(hit=><SearchCard key={hit.project.id} hit={hit} checked={comparison.includes(hit.project.id)} disabled={comparison.length>=4&&!comparison.includes(hit.project.id)} onChoose={checked=>choose(hit.project.id,checked)}/>)}
+      </section>}</>;
 }
 
-function SearchCard({hit}:{hit:Hit}){
+function SearchCard({hit,checked,disabled,onChoose}:{hit:Hit;checked:boolean;disabled:boolean;onChoose:(checked:boolean)=>void}){
   const {project:p}=hit;
   return <article className="panel result"><div className="tag-row"><span>{p.department}</span><span>{p.year??'Year unspecified'}</span><span>{p.category}</span>{p.subject&&<span>{p.subject}</span>}{p.semester&&<span>{semesterLabel(p.semester)}</span>}</div>
-    <Link className="result-title" to={'/archive/'+p.id}>{p.title}<ArrowUpRight size={18}/></Link><p>{p.abstract||'No abstract supplied.'}</p>
+    <label className="ranked-compare"><input type="checkbox" aria-label={'Compare '+p.title} checked={checked} disabled={disabled} onChange={e=>onChoose(e.target.checked)}/> Compare</label><Link className="result-title" to={'/archive/'+p.id}>{p.title}<ArrowUpRight size={18}/></Link><p>{p.abstract||'No abstract supplied.'}</p>
     <div className="tag-row">{p.technologies.map(t=><span key={t}>{t}</span>)}{p.authors.length>0&&<small>{p.authors.join(', ')}</small>}</div>
     {hit.evidence.length>0&&<details><summary>Why this matched</summary>
       <p>{hit.concepts.length?'Shared terms and normalized concepts · '+hit.concepts.join(', '):'Supporting passages selected from the indexed record.'}</p>
@@ -134,44 +156,21 @@ function SearchCard({hit}:{hit:Hit}){
 
 type ArchiveListing={items:Project[];total:number;facets:Facets};
 type Draft={draft_id:string;text:string;filename:string;metadata:Metadata};
-export function Archive(){
-  const {dataset}=useArchive();
-  const [q,setQ]=useState('');const [offset,setOffset]=useState(0);
-  const [savedOnly,setSavedOnly]=useState(false);
-  const [params,setParams]=useSearchParams();
-  const scope=readScope(params);
-  const {user}=useAuth();
-  const saved=readCollection(user.username);
-  const query=applyScope(new URLSearchParams({dataset,offset:String(offset),q}),scope);
-  const {data,error}=useApi<ArchiveListing>('/projects?'+query);
-  const [comparison,setComparison]=useState<number[]>([]);
-  useEffect(()=>{setComparison([]);setOffset(0);},[dataset]);
-  return <><Heading label="REPOSITORY" title="Project Archive" description="Browse indexed records, open original documents, and compare up to four projects." action={<Link className="primary" to="/archive/upload"><FilePlus2 size={17}/> {user.role==='student'?'Submit a project':'Upload document'}</Link>}/>
-    <ArchiveFilters value={scope} counts={data?.facets} onChange={next=>{
-      setParams(current=>applyScope(new URLSearchParams(current),next));setOffset(0);
-    }}/>
-    <p className="archive-result-count" aria-live="polite">{data ? `${data.total.toLocaleString()} matching projects` : 'Updating archive…'}</p>
-    <div className="toolbar"><input aria-label="Search project records" placeholder="Search titles, topics, methods or tools" value={q} onChange={e=>{setQ(e.target.value);setOffset(0);}}/>
-      <button className={savedOnly?'primary':'secondary'} onClick={()=>setSavedOnly(v=>!v)}><Bookmark size={17}/> Bookmarks</button>
-      <Link className={'secondary '+(comparison.length<2?'disabled':'')} aria-disabled={comparison.length<2} to={comparison.length<2?'#':'/compare?ids='+comparison.join(',')}>Compare {comparison.length}/4</Link>
-    </div><ErrorLine error={error}/>{savedOnly?<Bookmarks ids={saved} dataset={dataset} scope={scope} q={q}/>:data?.items.length?
-      <section className="panel table-wrapper archive-records"><table><thead><tr><th>Compare</th><th>Project</th><th>Subject</th><th>Semester</th><th>Branch</th><th>Year</th><th>Topic</th></tr></thead><tbody>
-        {data.items.map(p=><tr key={p.id}><td><input type="checkbox" aria-label={'Compare '+p.title} checked={comparison.includes(p.id)}
-          disabled={comparison.length===4&&!comparison.includes(p.id)} onChange={e=>setComparison(e.target.checked?[...comparison,p.id]:comparison.filter(id=>id!==p.id))}/></td>
-          <td><Link to={'/archive/'+p.id}>{p.title}</Link><small>{p.category}</small></td><td>{p.subject||"—"}</td><td>{p.semester??"—"}</td><td>{p.department}</td><td>{p.year??'—'}</td><td>{p.theme}</td></tr>)}
-      </tbody></table></section>:<Empty>{data?'No records match this archive view.':'Loading projects…'}</Empty>}
-    {!savedOnly&&data&&data.total>24&&<div className="pagination"><button className="secondary" disabled={offset===0} onClick={()=>setOffset(v=>Math.max(0,v-24))}>Previous</button>
-      <span>{offset+1}–{Math.min(offset+24,data.total)} of {data.total}</span><button className="secondary" disabled={offset+24>=data.total} onClick={()=>setOffset(v=>v+24)}>Next</button></div>}</>;
+function ArchiveTable({items,comparison,choose}:{items:Project[];comparison:number[];choose:(id:number,checked:boolean)=>void}){
+  return <section className="panel table-wrapper archive-records"><table><thead><tr><th>Compare</th><th>Project</th><th>Subject</th><th>Semester</th><th>Branch</th><th>Year</th><th>Topic</th></tr></thead><tbody>
+    {items.map(p=><tr key={p.id}><td><input type="checkbox" aria-label={'Compare '+p.title} checked={comparison.includes(p.id)} disabled={comparison.length>=4&&!comparison.includes(p.id)} onChange={e=>choose(p.id,e.target.checked)}/></td>
+    <td><Link to={'/archive/'+p.id}>{p.title}</Link><small>{p.category}</small></td><td>{p.subject||"—"}</td><td>{p.semester??"—"}</td><td>{p.department}</td><td>{p.year??'—'}</td><td>{p.theme}</td></tr>)}
+  </tbody></table></section>;
 }
 
 function readCollection(username:string):number[]{try{return JSON.parse(localStorage.getItem('episteme-bookmarks:'+username)??'[]');}catch{return [];}}
-function BookmarkRow({id,dataset,scope,q}:{id:number;dataset:string;scope:Scope;q:string}){
+function BookmarkRow({id,dataset,scope,q,filters}:{id:number;dataset:string;scope:Scope;q:string;filters:Record<string,string>}){
   const {data}=useApi<Detail>('/projects/'+id);
   const matchesText=data&&q.toLowerCase().split(/\s+/).every(word=>[data.title,data.department,data.theme,data.subject,data.abstract,...data.technologies].join(' ').toLowerCase().includes(word));
-  return data?.dataset===dataset&&matchesText&&facetKeys.every(key=>!scope[key]||String(data[key])===scope[key])?<RecordLink project={data}/>:null;
+  return data?.dataset===dataset&&matchesText&&facetKeys.every(key=>!scope[key]||String(data[key])===scope[key])&&Object.entries(filters).every(([key,value])=>!value||(key==='technologies'?data.technologies.some(t=>t.toLowerCase()===value.toLowerCase()):String(data[key as keyof Detail]).toLowerCase()===value.toLowerCase()))?<RecordLink project={data}/>:null;
 }
-function Bookmarks({ids,dataset,scope,q}:{ids:number[];dataset:string;scope:Scope;q:string}){
-  return ids.length?<div className="panel">{ids.map(id=><BookmarkRow key={id} id={id} dataset={dataset} scope={scope} q={q}/>)}</div>:<Empty>No bookmarked projects yet.</Empty>;
+function Bookmarks({ids,dataset,scope,q,filters}:{ids:number[];dataset:string;scope:Scope;q:string;filters:Record<string,string>}){
+  return ids.length?<div className="panel">{ids.map(id=><BookmarkRow key={id} id={id} dataset={dataset} scope={scope} q={q} filters={filters}/>)}</div>:<Empty>No bookmarked projects yet.</Empty>;
 }
 
 export function Upload(){

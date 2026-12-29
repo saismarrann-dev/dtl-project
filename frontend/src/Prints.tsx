@@ -9,7 +9,7 @@ const images=import.meta.glob<string>('./prints/*.svg',{eager:true,import:'defau
 const covers = [
   ['timeline','Project Archive','/archive'],['mission','Knowledge Universe','/universe'],
   ['performance','Similarity Lab','/similarity'],['lab','Extension Studio','/extensions'],
-  ['dashboard','Submissions','/submissions'],['tree','Discover','/discover']
+  ['dashboard','Submissions','/submissions']
 ];
 export function Prints({cover='mission',interactive=false}:{cover?:string;interactive?:boolean}){
   const center=covers.find(c=>c[0]===cover)??covers[1];

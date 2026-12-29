@@ -98,3 +98,19 @@ test('posters navigate repeatedly and project comparisons show shared technology
   await expect(page.locator('.stage-inspector')).toContainText('Python');
   await page.getByRole('button',{name:'Rotate right',exact:true}).click();
 });
+
+test('unified archive preserves filters and comparison selections across views',async({page})=>{
+  await page.getByRole('button',{name:'Browse records',exact:true}).click();
+  await expect(page.locator('tbody tr').first()).toBeVisible();
+  await page.getByRole('textbox',{name:'Search for an idea, method, or research topic'}).fill('waste classification');
+  await page.getByRole('button',{name:'Search archive'}).click();
+  await expect(page.getByRole('button',{name:'Ranked search'})).toHaveAttribute('aria-pressed','true');
+  await page.locator('.result').first().getByRole('checkbox').check();
+  await page.locator('.result').nth(1).getByRole('checkbox').check();
+  await page.getByRole('button',{name:'Browse records',exact:true}).click();
+  await expect(page.locator('tbody tr').first()).toBeVisible();
+  await expect(page.getByRole('link',{name:'Compare 2/4'})).toBeVisible();
+  await page.goto('/discover?q=water+treatment');
+  await expect(page).toHaveURL(/archive\?q=water\+treatment$/);
+  await expect(page.getByRole('button',{name:'Ranked search'})).toHaveAttribute('aria-pressed','true');
+});

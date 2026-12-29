@@ -29,7 +29,7 @@ Open [Episteme](http://127.0.0.1:8000). Choose a role on the sign-in screen. Use
 | Faculty | `demo-faculty` | `Episteme-faculty-2026` |
 | Admin | `demo-admin` | `Episteme-admin-2026` |
 
-Demo mode binds to loopback and uses a separate `data/demo.sqlite3` with 398 synthetic projects. Project Archive and Discover both support branch, project topic, subject, and semesters 1–8. Knowledge Universe adds a 3D curriculum map, and Research Observatory adds rotatable project counts by subject and semester.
+Demo mode binds to loopback and uses a separate `data/demo.sqlite3` with 398 synthetic projects. The unified Project Archive provides browsing and relevance-ranked search, with branch, project topic, subject, and semesters 1–8. Knowledge Universe adds a 3D curriculum map, and Research Observatory adds rotatable project counts by subject and semester.
 
 Students upload a PDF, DOCX, TXT, or Markdown report, confirm subject and semester, and submit it. Faculty can approve it into the institutional archive or return it with feedback. Admins can provision accounts, stage imports, and rebuild the index. Each signed-in user can change their password from the profile link in the header.
 
@@ -82,7 +82,7 @@ Open **Similarity Lab → Try shuttle example → Check synthetic demo**. For th
 
 [Project folders](projects/demo-documents.zip) contain a report, abstract and short synthetic paper for each project, grouped by domain. These are fictional study protocols. The same documents are downloadable on each demo project page. Regenerate with `cd backend && python -m app.export_demo`. Demo upgrades refresh generated project files. Back up edited demo records first.
 
-For a local language-model evidence selector in Discover, install backend/requirements-semantic.txt and set `EPISTEME_LOCAL_SELECTOR=google/flan-t5-small`. This setting takes precedence over the remote selector. Model weights download on first use or can be supplied by local directory. The basic app still runs without model downloads. On macOS, install Tesseract and English data for scanned pages. The Docker backend includes both.
+For a local language-model evidence selector in Project Archive ranked search, install backend/requirements-semantic.txt and set `EPISTEME_LOCAL_SELECTOR=google/flan-t5-small`. This setting takes precedence over the remote selector. Model weights download on first use or can be supplied by local directory. The basic app still runs without model downloads. On macOS, install Tesseract and English data for scanned pages. The Docker backend includes both.
 
 ### Search performance and demo queue
 Keyword search skips vector initialization. Hybrid discovery shows a keyword preview during semantic ranking, and repeated transformer queries reuse cached embeddings. Advanced evidence selection is available on demand inside the evidence digest, so FLAN-T5 or a remote provider cannot delay ordinary search. The first semantic query may still need to load the model and build its index.

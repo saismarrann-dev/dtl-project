@@ -149,9 +149,10 @@ ARCHIVE_FACETS = {"department": BRANCHES, "subject": SUBJECTS, "semester": SEMES
 @api.get("/api/projects")
 def listing(dataset: Dataset="demo", offset: int=Query(0, ge=0), limit: int=Query(24, ge=1, le=100),
             q: str="", category: str="", department: str="", theme: str="", subject: str="",
-            semester: int | None=Query(None, ge=1, le=8)):
+            semester: int | None=Query(None, ge=1, le=8), year: str="", technologies: str="", supervisor: str=""):
     scope = {"department": normalize_branch(department), "theme": theme.strip(),
-             "subject": normalize_subject(subject), "semester": semester, "category": category}
+             "subject": normalize_subject(subject), "semester": semester, "category": category,
+             "year": year, "technologies": technologies, "supervisor": supervisor}
     words = q.casefold().split()
     with database.connect() as db:
         items = database.projects(db, dataset)

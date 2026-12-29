@@ -16,7 +16,7 @@ export const fields:[keyof Metadata,string][]=[['title','Project title'],['abstr
   ['limitations','Limitations'],['future_scope','Future scope']];
 export function Heading({label,title,description,action}:{label?:string;title:string;description?:string;action?:ReactNode}){
   const path=usePageLocation().pathname;
-  const cover:Record<string,string>={'/archive':'timeline','/discover':'tree','/universe':'mission','/similarity':'performance','/extensions':'lab','/submissions':'dashboard','/observatory':'mission','/faculty':'dashboard','/admin':'tree','/archive/upload':'dashboard','/compare':'performance'};
+  const cover:Record<string,string>={'/archive':'timeline','/universe':'mission','/similarity':'performance','/extensions':'lab','/submissions':'dashboard','/observatory':'mission','/faculty':'dashboard','/admin':'timeline','/archive/upload':'dashboard','/compare':'performance'};
   return <header className="page-heading"><div className="heading-copy">{label&&<div className="eyebrow">{label}</div>}<h1>{title}</h1>{description&&<p>{description}</p>}{action}</div>{cover[path]&&<Prints cover={cover[path]} interactive/>}</header>;
 }
 export function Empty({children}:{children:ReactNode}){return <div className="empty">{children}</div>;}

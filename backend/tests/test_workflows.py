@@ -110,6 +110,13 @@ class EpistemeTests(unittest.TestCase):
             self.expect(student.post("/api/auth/logout"))
             self.expect(student.get("/api/projects"),401)
 
+    def test_archive_advanced_filters_match_ranked_scope(self):
+        scope = {"department": "CSE", "year": "2024", "technologies": "C++"}
+        listing = self.expect(self.client.get("/api/projects", params=scope))
+        self.assertTrue(listing["items"])
+        ranked = self.expect(self.client.post("/api/search", json={"query": "", "filters": scope, "limit": 60}))
+        self.assertEqual({p["id"] for p in listing["items"]}, {h["project"]["id"] for h in ranked["results"]})
+
     def test_facet_coverage_and_combined_counts(self):
         data = self.expect(self.client.get("/api/projects"))
         self.assertGreaterEqual(min(count for facet in data["facets"].values() for count in facet.values()), 12)

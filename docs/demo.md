@@ -11,7 +11,7 @@ Run `./scripts/start.sh --demo`. Sign in with the demo accounts listed in the RE
 8. **Show research trends.** Open Research Observatory and change the academic year, department or theme. Filtered charts and the PCA projection use the associated archive subset.
 
 
-9. **Filter the curriculum.** In Project Archive, select DSA and the 3rd semester. Run the same filters in Discover. In Knowledge Universe, open Curriculum map and rotate the projects by dragging. In the Observatory, rotate the subject–semester chart and inspect the exact counts in its table.
+9. **Filter the curriculum.** In Project Archive, select DSA and the 3rd semester. Switch to Ranked search in the same archive to use the same filters. In Knowledge Universe, open Curriculum map and rotate the projects by dragging. In the Observatory, rotate the subject–semester chart and inspect the exact counts in its table.
 10. **Approve a student submission.** Sign in as Student and submit a sample document with a subject and semester. Sign out and sign in as Faculty. In Submissions, inspect the source text and approve the record or return it with feedback. Approved work appears in Institutional archive. Students can follow their own submission status.
 11. **Manage the site.** Sign in as Admin to provision accounts, inspect duplicate titles, stage document imports, or rebuild the index.
 7. **Explore the demo queue.** In Submissions, the demo student, faculty and admin see 3 pending, 3 approved, 3 returned and 3 rejected example submissions. Staff can approve, return or reject pending records. Sample approvals remain in the synthetic archive. Normal student uploads still go to the institutional archive.

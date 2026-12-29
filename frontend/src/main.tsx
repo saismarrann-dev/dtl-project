@@ -1,8 +1,8 @@
 import { lazy, Suspense, useState, useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom';
+import { BrowserRouter, Link, Route, Routes, Navigate, useLocation } from 'react-router-dom';
 import { Archive as ArchiveIcon, ArrowUpRight, BookOpen, Boxes, ChartNoAxesCombined, ChevronDown, CircleHelp, Database, Focus, GitBranch, LayoutDashboard, Menu, LogOut, Search, Settings as Gear, ShieldCheck, X } from 'lucide-react';
-import { Overview, Discover, Archive, Upload, ProjectPage, Compare } from './Discovery';
+import { Overview, Archive, Upload, ProjectPage, Compare } from './Discovery';
 import { Similarity, Extensions, Faculty } from './Workflows';
 import { Admin, Settings } from './Admin';
 import { ArchiveContext, Empty } from './ui';
@@ -18,7 +18,7 @@ const Universe=lazy(()=>import('./Observatory').then(module=>({default:module.Un
 const Observatory=lazy(()=>import('./Observatory').then(module=>({default:module.Observatory})));
 
 const sections=[
-  ['Archive',[['/','Overview',LayoutDashboard],['/discover','Discover',Search],['/universe','Knowledge Universe',Boxes],['/similarity','Similarity Lab',Focus],['/extensions','Extension Studio',GitBranch],['/archive','Project Archive',ArchiveIcon],['/submissions','Submissions',BookOpen]]],
+  ['Archive',[['/','Overview',LayoutDashboard],['/universe','Knowledge Universe',Boxes],['/similarity','Similarity Lab',Focus],['/extensions','Extension Studio',GitBranch],['/archive','Project Archive',ArchiveIcon],['/submissions','Submissions',BookOpen]]],
   ['Research',[['/observatory','Research Observatory',ChartNoAxesCombined],['/faculty','Faculty Workspace',BookOpen]]],
   ['Administration',[['/admin','Administration',ShieldCheck],['/settings','Settings',Gear],['/accounts','Accounts',ShieldCheck]]],
 ] as const;
@@ -70,7 +70,7 @@ function Site(){
             <Link to="/profile" className="session-label" title={user.username}>{user.role}</Link><button className="icon-link" title="Sign out" aria-label="Sign out" onClick={()=>void logout().catch(err=>setSessionError(err.message))}><LogOut size={17}/></button></div>
         </header>
         <main className="content" key={location.pathname} id="main-content">{sessionError&&<p role="alert" className="error">{sessionError}</p>}<Suspense fallback={<Empty>Loading workspace…</Empty>}><Routes>
-          <Route path="/" element={<Overview/>}/><Route path="/discover" element={<Discover/>}/><Route path="/universe" element={<Universe/>}/>
+          <Route path="/" element={<Overview/>}/><Route path="/discover" element={<Navigate replace to={'/archive'+location.search}/>}/><Route path="/universe" element={<Universe/>}/>
           <Route path="/similarity" element={<Similarity/>}/><Route path="/extensions" element={<Extensions/>}/>
           <Route path="/archive" element={<Archive/>}/><Route path="/archive/upload" element={<Upload/>}/><Route path="/archive/:id" element={<ProjectPage/>}/>
           <Route path="/compare" element={<Compare/>}/><Route path="/observatory" element={<Observatory/>}/>

@@ -27,7 +27,7 @@ export function ArchiveFilters({ value, counts, onChange }: {
   return <section className="archive-facets" aria-label="Project filters">
     {fields.map(([key, label, defaults]) => {
       const choices = [...new Set([...defaults, ...Object.keys(counts?.[key] ?? {}), value[key]].filter(Boolean))];
-      return <label key={key}>{label}<select value={value[key]} onChange={event => onChange({ ...value, [key]: event.target.value })}>
+      return <label key={key}>{label}<select aria-label={label} value={value[key]} onChange={event => onChange({ ...value, [key]: event.target.value })}>
         <option value="">All {label.toLowerCase()}{key === 'department' ? 'es' : 's'}</option>
         {choices.map(choice => {
           const count = counts?.[key]?.[choice];

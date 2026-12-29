@@ -146,3 +146,14 @@ label,summary,.filter-caption,.archive-result-count,.metric small,.metric strong
   .studio-nav a{padding-inline:7px}
 }
 html{scroll-padding-top:125px}
+.archive-view-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:22px 0 12px;flex-wrap:wrap}
+.archive-view-toolbar .tab-bar{margin:0;align-items:center}
+.archive-view-toolbar .tab-bar button{display:flex;gap:6px;align-items:center}
+.archive-advanced{padding:10px 18px;margin:12px 0 20px}
+.archive-advanced-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;align-items:end;padding:8px 0 12px}
+.archive-advanced-fields select{width:100%}
+.archive-ranked{margin-top:18px}
+.archive-ranked .result{position:relative;padding:20px}
+.ranked-compare{display:inline-flex;align-items:center;gap:5px;float:right;font-size:12px;margin:0 0 8px 10px}
+.archive-ranked .result-title{clear:both}
+@media(max-width:600px){.archive-view-toolbar{gap:8px}.archive-view-toolbar .tab-bar{gap:4px}.archive-view-toolbar .tab-bar button{font-size:12px;padding:8px 10px}.archive-ranked .result{padding:14px}}
