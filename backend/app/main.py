@@ -1,4 +1,5 @@
 import json
+import os
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -22,6 +23,7 @@ async def lifespan(app):
     database.initialize()
     demo.seed()
     auth.seed_demo_accounts()
+    demo.seed_submissions()
     yield
 
 
@@ -49,6 +51,7 @@ class SearchRequest(BaseModel):
     filters: dict[str, str | int | None] = Field(default_factory=dict)
     mode: Literal["keyword","semantic","hybrid"] = "hybrid"
     limit: int = Field(default=16, ge=1, le=60)
+    enhanced: bool = False
 
 
 class Publish(BaseModel):
@@ -237,7 +240,7 @@ def publish(request: Publish, user=Depends(auth.staff)):
 
 
 class SubmissionDecision(BaseModel):
-    decision: Literal["approve", "return"]
+    decision: Literal["approve", "return", "reject"]
     comment: str = Field(default="", max_length=4000)
 
 
@@ -266,7 +269,7 @@ def submission_row(db, identifier, user):
 @api.get("/api/submissions")
 def submissions(user=Depends(auth.current_user)):
     with database.connect() as db:
-        rows = db.execute("""SELECT s.id, s.metadata, s.status, s.comment, s.project_id, s.created, a.username
+        rows = db.execute("""SELECT s.id, s.metadata, s.status, s.comment, s.project_id, s.created, s.demo_sample, a.username
             FROM submissions s JOIN accounts a ON s.account_id=a.id
             WHERE (? != 'student' OR s.account_id=?) ORDER BY s.id DESC""", (user["role"], user["id"]))
         return [{**dict(row), "metadata": json.loads(row["metadata"])} for row in rows]
@@ -282,16 +285,16 @@ def submission_evidence(identifier: int, user=Depends(auth.current_user)):
 @api.post("/api/submissions/{identifier}/decision")
 def decide_submission(identifier: int, decision: SubmissionDecision, user=Depends(auth.staff)):
     comment = decision.comment.strip()
-    if decision.decision == "return" and not comment:
+    if decision.decision in ("return", "reject") and not comment:
         raise HTTPException(422, "Add feedback before returning this submission.")
     with retrieval.LOCK, database.connect() as db:
         db.execute("BEGIN IMMEDIATE")
         row = submission_row(db, identifier, user)
         if row["status"] != "pending":
             raise HTTPException(409, "This submission already has a decision.")
-        project = index_project(db, json.loads(row["metadata"]), "institutional", row["draft_payload"],
+        project = index_project(db, json.loads(row["metadata"]), "demo" if row["demo_sample"] else "institutional", row["draft_payload"],
                                 row["original"]) if decision.decision == "approve" else None
-        status = "approved" if project else "returned"
+        status = "approved" if project else "rejected" if decision.decision == "reject" else "returned"
         db.execute("""UPDATE submissions SET status=?, comment=?, project_id=?, reviewer_id=?, original=NULL
             WHERE id=?""", (status, comment, project["id"] if project else None, user["id"], identifier))
         return {"id": identifier, "status": status, "project_id": project["id"] if project else None}
@@ -316,8 +319,8 @@ def search(request: SearchRequest):
         if isinstance(scope.get("subject"), str):
             scope["subject"] = normalize_subject(scope["subject"])
         results = retrieval.search(db, request.dataset, request.query, scope, request.mode, request.limit)
-    digest = synthesis.collect(request.query, results)
-    return {"results":results,"synthesis":digest,"engine":retrieval.ENGINE}
+    digest = synthesis.collect(request.query, results, enhanced=request.enhanced)
+    return {"results":results,"synthesis":digest,"engine":retrieval.ENGINE, "enhanced_available":bool(os.getenv("EPISTEME_LOCAL_SELECTOR") or (os.getenv("EPISTEME_LLM_URL") and os.getenv("EPISTEME_LLM_MODEL")))}
 
 
 @api.get("/api/search/filters")

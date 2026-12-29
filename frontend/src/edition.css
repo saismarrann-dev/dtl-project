@@ -118,3 +118,13 @@ blockquote p,blockquote cite{color:#3f584a}
 @keyframes doc-in{from{opacity:0;transform:translateY(8px)}}
 @keyframes scan{from{box-shadow:inset 3px 0 #658451}to{box-shadow:inset 18px 0 #658451}}
 }
+.constellation-guide{position:absolute;bottom:14px;left:14px;color:#c6e1e5;background:#081923bb;padding:8px 12px;border:1px solid #63959c45;border-radius:8px;font:12px system-ui;pointer-events:none}
+.canvas-tools button[aria-pressed=true]{background:#badbc5;color:#0b2823}
+.submission-status.status-pending{background:#f3e4b8;color:#624511}
+.submission-status.status-approved{background:#d5ead5;color:#215a36}
+.submission-status.status-returned{background:#dfebf5;color:#254d73}
+.submission-status.status-rejected{background:#f4d8d5;color:#8b3228}
+.demo-review-label{display:inline-block;color:#66794e;padding:5px 0}
+.reject-action{color:#8b3228}
+.canvas-tools button[title="Toggle automatic orbit"]{width:48px}
+@media(max-width:520px){.constellation-guide{max-width:calc(100% - 28px);font-size:10px}.canvas-label{top:52px}}

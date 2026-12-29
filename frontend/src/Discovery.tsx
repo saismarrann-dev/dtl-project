@@ -72,17 +72,34 @@ export function Discover(){
   const [loading,setLoading]=useState(true);
   const [error,setError]=useState('');
   const [data,setData]=useState<SearchResult|null>(null);
+  const [preview,setPreview]=useState(false);
+  const [enhancing,setEnhancing]=useState(false);
+  const [enhanceError,setEnhanceError]=useState('');
+  const [enhanced,setEnhanced]=useState(false);
+  const [enhanceRequest,setEnhanceRequest]=useState(0);
+  const requestBody={query,dataset,filters:{...filters,...readScope(new URLSearchParams(scopeQuery))},mode,limit:24};
   const {data:options}=useApi<Record<string,(number|string)[]>>('/search/filters?dataset='+dataset);
   useEffect(()=>{setInput(query);addTrail(user.username,query,dataset);},[query,dataset,user.username]);
   useEffect(()=>{
     const request=new AbortController();
-    setLoading(true);setError('');
-    api<SearchResult>('/search',{query,dataset,filters:{...filters,...readScope(new URLSearchParams(scopeQuery))},mode,limit:24},'POST',request.signal)
-      .then(result=>{setData(result);setLoading(false);})
+    setLoading(true);setError('');setData(null);setPreview(false);setEnhanced(false);setEnhanceRequest(0);setEnhanceError('');
+    let finished=false;
+    if(mode==='hybrid'&&query.trim())api<SearchResult>('/search',{...requestBody,mode:'keyword'},'POST',request.signal)
+      .then(result=>{if(!request.signal.aborted&&!finished){setData(result);setPreview(true)}}).catch(()=>{});
+    api<SearchResult>('/search',requestBody,'POST',request.signal)
+      .then(result=>{if(!request.signal.aborted){finished=true;setPreview(false);setData(result);setLoading(false);}})
       .catch(e=>{if(!request.signal.aborted){setError(e.message);setLoading(false);}});
     return ()=>request.abort();
   },[dataset,filters,mode,query,scopeQuery]);
-  return <><Heading label="DISCOVERY" title="Discover prior work" description="Search the archive by topic, problem, or method. Open a result to inspect the source passages."/>
+  useEffect(()=>{
+    if(!enhanceRequest)return;
+    const controller=new AbortController();setEnhancing(true);setEnhanceError('');
+    api<SearchResult>('/search',{...requestBody,enhanced:true},'POST',controller.signal)
+      .then(result=>{if(!controller.signal.aborted){setData(result);setEnhanced(true);setEnhancing(false)}})
+      .catch(e=>{if(!controller.signal.aborted){setEnhanceError(e.message);setEnhancing(false)}});
+    return ()=>{controller.abort();setEnhancing(false)};
+  },[enhanceRequest,dataset,query,scopeQuery,filters,mode]);
+  return <><Heading label="DISCOVERY"  title="Discover prior work" description="Search the archive by topic, problem, or method. Open a result to inspect the source passages."/>
     <SearchBox value={input} onChange={setInput} onSubmit={()=>searchFor(input)}/>
     <div className="quick-search">{examples.map(q=><button key={q} onClick={()=>searchFor(q)}>{q}<ArrowUpRight size={12}/></button>)}</div>
     <div className="discovery-grid">
@@ -93,11 +110,12 @@ export function Discover(){
         <button className="secondary" onClick={()=>{setParams(current=>applyScope(new URLSearchParams(current),emptyScope));setFilters({});setMode('hybrid');}}>Reset filters</button>
         {trails(user.username).filter(t=>t.dataset===dataset).length>0&&<details><summary>Recent searches</summary>{trails(user.username).filter(t=>t.dataset===dataset).slice(0,5).map(t=><button className="history-item" key={t.query} onClick={()=>searchFor(t.query)}>{t.query}</button>)}</details>}
       </aside>
-      <section><div className="section-line"><h2>{loading?'Searching archive…':(data?.results.length??0)+' results shown'}</h2>{data&&<small>{data.engine}</small>}</div>
+      <section><div className="section-line"><h2>{preview?'Keyword matches · semantic ranking in progress':loading?'Searching archive…':(data?.results.length??0)+' results shown'}</h2>{data&&<small>{preview||mode==='keyword'?'SQLite FTS5 / BM25':data.engine}</small>}</div>
         <ErrorLine error={error}/>
         {!loading&&!error&&!data?.results.length&&<Empty>No matching projects. Try a broader topic or clear the filters.</Empty>}
-        {!loading&&!error&&data?.synthesis.length?<details className="panel evidence-synthesis"><summary>Evidence digest</summary>{data.synthesis.map((s,i)=><div key={s.id+"-"+i}><small>{s.group} · </small><Link to={'/archive/'+s.id}>{s.project}</Link><Source item={s}/></div>)}</details>:null}
-        {!loading&&!error&&data?.results.map(hit=><SearchCard key={hit.project.id} hit={hit}/>)}
+        {!loading&&!error&&data?.synthesis.length?<details className="panel evidence-synthesis"><summary>Evidence digest</summary>
+        {data.enhanced_available&&<button className="secondary" disabled={enhancing||enhanced} onClick={()=>setEnhanceRequest(v=>v+1)}>{enhancing?'Selecting passages…':enhanced?'AI selection requested':'Refine passages with AI'}</button>}<ErrorLine error={enhanceError}/>{data.synthesis.map((s,i)=><div key={s.id+"-"+i}><small>{s.group} · </small><Link to={'/archive/'+s.id}>{s.project}</Link><Source item={s}/></div>)}</details>:null}
+        {(!loading||preview)&&!error&&data?.results.map(hit=><SearchCard key={hit.project.id} hit={hit}/>)}
       </section>
     </div></>;
 }
@@ -109,7 +127,7 @@ function SearchCard({hit}:{hit:Hit}){
     <div className="tag-row">{p.technologies.map(t=><span key={t}>{t}</span>)}{p.authors.length>0&&<small>{p.authors.join(', ')}</small>}</div>
     {hit.evidence.length>0&&<details><summary>Why this matched</summary>
       <p>{hit.concepts.length?'Shared terms and normalized concepts · '+hit.concepts.join(', '):'Supporting passages selected from the indexed record.'}</p>
-      <small>Retrieval rank score {hit.score?.toFixed(4)} · Vector cosine {hit.semantic?.toFixed(3)}</small>
+      <small>Retrieval rank score {hit.score?.toFixed(4)}{hit.semantic!=null?' · Vector cosine '+hit.semantic.toFixed(3):' · Keyword ranking'}</small>
       {hit.evidence.map((s,i)=><Source key={i} item={s}/>)}</details>}
   </article>;
 }

@@ -13,7 +13,7 @@ export type Hit = {project:Project;score:number|null;semantic:number|null;concep
 export type Opportunity = {category:string;label:string;contribution:string;limitation:string;proposal:string;
   requirements:string;expected:string;validation:string;evidence:Evidence[]};
 export type Detail = Project & {related:Hit[];extensions:Opportunity[];documents:{id:number;filename:string}[]};
-export type SearchResult = {results:Hit[];engine:string;synthesis:(Evidence & {id:number;project:string;group:string})[]};
+export type SearchResult = {results:Hit[];engine:string;enhanced_available?:boolean;synthesis:(Evidence & {id:number;project:string;group:string})[]};
 export type Node = Pick<Project,'id'|'title'|'department'|'year'|'category'|'theme'|'technologies'|'created'|'subject'|'semester'> &
   {coordinates:[number,number,number];degree:number;cluster:number};
 export type Edge = {source:number;target:number;kind:string;score:number|null;verified:boolean;evidence:string};

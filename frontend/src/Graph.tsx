@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Focus, Maximize, Minus, Plus, RotateCcw } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import type { Graph, Node } from './api';
 import { COLORS, Empty } from './ui';
-import { drawNodes } from './webgl';
 
 const EDGE_NAMES:Record<string,string>={SEMANTICALLY_SIMILAR:'Semantic similarity',CROSS_DEPARTMENT_RELATED:'Cross-department',
   SHARES_RESEARCH_THEME:'Shared theme',EXTENDS:'Confirmed extension',SHARES_TECHNOLOGY:'Shared technology',FACULTY_CONFIRMED:'Faculty confirmed'};
-const defaultCamera={yaw:-.35,pitch:.37,scale:1,x:0,y:0};
+const defaultCamera={yaw:-.68,pitch:.48,scale:1,x:0,y:0};
 type View={node:Node;x:number;y:number;z:number;r:number;color:string};
 
 function scene(nodes:Node[],edges:Graph['edges'],landscape:boolean){
@@ -35,9 +34,10 @@ function scene(nodes:Node[],edges:Graph['edges'],landscape:boolean){
 }
 
 export default function GraphView({graph,compact=false,landscape=false,curriculum=false}:{graph:Graph;compact?:boolean;landscape?:boolean;curriculum?:boolean}){
+  const navigate=useNavigate();
+  const [orbit,setOrbit]=useState(false);
   const holder=useRef<HTMLDivElement>(null);
   const canvas=useRef<HTMLCanvasElement>(null);
-  const glCanvas=useRef<HTMLCanvasElement>(null);
   const projected=useRef<View[]>([]);
   const drag=useRef<{x:number;y:number;dist:number;pan:boolean}|null>(null);
   const [camera,setCamera]=useState(defaultCamera);
@@ -68,35 +68,53 @@ export default function GraphView({graph,compact=false,landscape=false,curriculu
     observer.observe(holder.current);
     return ()=>observer.disconnect();
   },[]);
-  const height=compact?334:490;
+  const height=compact?334:570;
+  useEffect(()=>{
+    if(!orbit||flat)return;
+    let frame=0,last=0;
+    function animate(time:number){if(last)setCamera(c=>({...c,yaw:c.yaw+Math.min(40,time-last)*.00018}));last=time;frame=requestAnimationFrame(animate)}
+    frame=requestAnimationFrame(animate);
+    return ()=>cancelAnimationFrame(frame);
+  },[orbit,flat]);
   useEffect(()=>{
     const element=canvas.current;
     if(!element||!width)return;
     const ratio=Math.min(window.devicePixelRatio||1,2);
-    element.width=width*ratio; element.height=height*ratio;
+    if(element.width!==Math.round(width*ratio))element.width=Math.round(width*ratio);
+    if(element.height!==Math.round(height*ratio))element.height=Math.round(height*ratio);
     const ctx=element.getContext('2d');
     if(!ctx)return;
-    ctx.scale(ratio,ratio);
+    ctx.setTransform(ratio,0,0,ratio,0,0);
     ctx.clearRect(0,0,width,height);
     const cx=width/2, cy=height/2;
-    ctx.strokeStyle='#24374365';ctx.lineWidth=1;
-    for(let x=cx%29;x<width;x+=29){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,height);ctx.stroke();}
-    for(let y=cy%29;y<height;y+=29){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(width,y);ctx.stroke();}
-    [55,107,157].forEach(r=>{ctx.beginPath();ctx.ellipse(cx,cy,r*1.65,r,0,0,Math.PI*2);ctx.stroke();});
+    const background=ctx.createRadialGradient(cx,cy,0,cx,cy,Math.max(width,height)*.72);
+    background.addColorStop(0,'#153c45');background.addColorStop(.48,'#0c222f');background.addColorStop(1,'#050c16');
+    ctx.fillStyle=background;ctx.fillRect(0,0,width,height);
+    for(let i=0;i<150;i++){
+      const x=((i*137.507)%1000)/1000*width,y=((i*173.213)%1000)/1000*height;
+      ctx.fillStyle=i%11===0?'#a9cbd563':'#67899c32';ctx.fillRect(x,y,i%11===0?1.7:.85,i%11===0?1.7:.85);
+    }
     const {yaw,pitch,scale,x:panX,y:panY}=camera;
-    const unit=Math.min(width/2.45,height/2.13)*scale;
-    const lookup=new Map<number,View>();
-    graph.nodes.forEach(node=>{
-      if((dept&&node.department!==dept)||(year&&node.year&&node.year>year)||(focus&&!allowed.has(node.id))||
-         (cluster&&String(node.cluster)!==cluster))return;
-      const [a,b,c]=position.get(node.id)!;
+    // Fit the active perspective before applying the user's zoom and pan.
+    const project=(point:number[])=>{
+      const [a,b,c]=point;
       const x=flat?a:a*Math.cos(yaw)+c*Math.sin(yaw);
       const z=flat?0:c*Math.cos(yaw)-a*Math.sin(yaw);
       const y=flat?b:b*Math.cos(pitch)-z*Math.sin(pitch);
       const depth=flat?0:b*Math.sin(pitch)+z*Math.cos(pitch);
-      const lens=flat?1:3.3/(3.3-depth);
-      lookup.set(node.id,{node,x:cx+x*unit*lens+panX,y:cy+y*unit*lens+panY,z:depth,
-        r:(2+Math.min(node.degree,18)*.17)*lens,color:COLORS[departments.indexOf(node.department)%COLORS.length]});
+      const lens=flat?1:2.65/Math.max(.9,2.65-depth);
+      return {x:x*lens,y:y*lens,depth,lens};
+    };
+    let maxX=.35,maxY=.35;
+    position.forEach(point=>{const p=project(point);maxX=Math.max(maxX,Math.abs(p.x));maxY=Math.max(maxY,Math.abs(p.y));});
+    const unit=Math.min(Math.max(30,width/2-32)/maxX,Math.max(30,height/2-55)/maxY)*scale;
+    const lookup=new Map<number,View>();
+    graph.nodes.forEach(node=>{
+      if((dept&&node.department!==dept)||(year&&node.year&&node.year>year)||(focus&&!allowed.has(node.id))||
+         (cluster&&String(node.cluster)!==cluster))return;
+      const {x,y,depth,lens}=project(position.get(node.id)!);
+      lookup.set(node.id,{node,x:cx+x*unit+panX,y:cy+y*unit+panY,z:depth,
+        r:(2.2+Math.min(node.degree,18)*.14)*lens,color:COLORS[departments.indexOf(node.department)%COLORS.length]});
     });
     if(!landscape)graph.edges.forEach(edge=>{
       const a=lookup.get(edge.source),b=lookup.get(edge.target);
@@ -110,12 +128,16 @@ export default function GraphView({graph,compact=false,landscape=false,curriculu
     const views=[...lookup.values()].sort((a,b)=>a.z-b.z);
     projected.current=views;
     const active=(node:Node)=>!term||[node.title,node.department,node.theme].join(' ').toLowerCase().includes(term.toLowerCase());
-    const glAvailable=drawNodes(glCanvas.current,flat?[]:views.map(view=>({...view,alpha:active(view.node)?1:.12})),width,height,ratio);
-    views.forEach(({node,x,y,r,color})=>{
+    views.forEach(({node,x,y,r,color,z})=>{
       const match=active(node);
       const highlighted=node.id===selected||node.id===hover?.id;
-      ctx.globalAlpha=match?1:.12;
-      if(!glAvailable||flat){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fillStyle=color;ctx.fill();}
+      ctx.globalAlpha=match?(flat?1:Math.max(.35,Math.min(1,.78+z*.22))):.10;
+      const glow=ctx.createRadialGradient(x,y,0,x,y,r*3.1);
+      glow.addColorStop(0,color+'80');glow.addColorStop(1,color+'00');
+      ctx.fillStyle=glow;ctx.beginPath();ctx.arc(x,y,r*3.1,0,Math.PI*2);ctx.fill();
+      const sphere=ctx.createRadialGradient(x-r*.28,y-r*.35,r*.06,x,y,r);
+      sphere.addColorStop(0,'#ffffff');sphere.addColorStop(.32,color);sphere.addColorStop(1,color+'79');
+      ctx.fillStyle=sphere;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
       if(node.category!=='Experiential Learning'||highlighted){
         ctx.beginPath();ctx.arc(x,y,r+(highlighted?5:1.2),0,Math.PI*2);ctx.strokeStyle=color;ctx.lineWidth=1;ctx.stroke();
       }
@@ -126,7 +148,7 @@ export default function GraphView({graph,compact=false,landscape=false,curriculu
       ctx.globalAlpha=1;
     });
   });
-  function find(event:React.PointerEvent<HTMLCanvasElement>){
+  function find(event:React.MouseEvent<HTMLCanvasElement>){
     const bounds=event.currentTarget.getBoundingClientRect();
     const x=event.clientX-bounds.left,y=event.clientY-bounds.top;
     return projected.current.slice().reverse().find(point=>Math.hypot(point.x-x,point.y-y)<point.r+5)?.node;
@@ -145,27 +167,27 @@ export default function GraphView({graph,compact=false,landscape=false,curriculu
     <div className="canvas-frame" style={{height}}>
       <div className="canvas-label"><span className="dot"/>{curriculum?'SEMESTER × SUBJECT × YEAR':landscape?'EMBEDDING PROJECTION':'RESEARCH CONSTELLATION'}</div>
       <canvas ref={canvas} tabIndex={0} aria-label="Interactive project graph. Arrow keys rotate. Project selector follows."
-        style={{width:'100%',height,touchAction:'none'}} onPointerDown={e=>{drag.current={x:e.clientX,y:e.clientY,dist:0,pan:e.shiftKey||e.button===1};e.currentTarget.setPointerCapture(e.pointerId);}}
+        style={{width:'100%',height,touchAction:'none'}} onDoubleClick={e=>{const node=find(e);if(node)navigate('/archive/'+node.id);}} onPointerDown={e=>{setOrbit(false);drag.current={x:e.clientX,y:e.clientY,dist:0,pan:e.shiftKey||e.button===1};e.currentTarget.setPointerCapture(e.pointerId);}}
         onPointerMove={e=>{
           const d=drag.current;
-          if(!d){setHover(find(e)??null);return;}
+          if(!d){const next=find(e)??null;setHover(previous=>previous?.id===next?.id?previous:next);return;}
           const dx=e.clientX-d.x,dy=e.clientY-d.y;
           d.x=e.clientX;d.y=e.clientY;d.dist+=Math.abs(dx)+Math.abs(dy);
           setCamera(c=>d.pan||flat?{...c,x:c.x+dx,y:c.y+dy}:{...c,yaw:c.yaw+dx*.009,pitch:c.pitch+dy*.009});
         }}
-        onPointerUp={e=>{if(drag.current&&drag.current.dist<6)setSelected(find(e)?.id??0);drag.current=null;}}
+        onPointerUp={e=>{if(drag.current&&drag.current.dist<6){setSelected(find(e)?.id??0);setFocus(false);}drag.current=null;}}
         onPointerCancel={()=>{drag.current=null;}} onPointerLeave={()=>setHover(null)}
         onKeyDown={e=>{
           if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;
           e.preventDefault();
           setCamera(c=>({...c,yaw:c.yaw+(e.key==='ArrowRight'?.15:e.key==='ArrowLeft'?-.15:0),pitch:c.pitch+(e.key==='ArrowDown'?.15:e.key==='ArrowUp'?-.15:0)}));
         }}/>
-      <canvas className="webgl-overlay" ref={glCanvas} style={{width:'100%',height}} aria-hidden/>
-      <div className="canvas-tools"><button title="Zoom in" aria-label="Zoom in" onClick={()=>zoom(1.2)}><Plus size={16}/></button>
+      <div className="canvas-tools"><button title="Toggle automatic orbit" aria-pressed={orbit} disabled={flat} onClick={()=>setOrbit(v=>!v)}>{orbit?'Pause':'Orbit'}</button><button title="Zoom in" aria-label="Zoom in" onClick={()=>zoom(1.2)}><Plus size={16}/></button>
         <button title="Zoom out" aria-label="Zoom out" onClick={()=>zoom(.83)}><Minus size={16}/></button>
         <button title="Reset camera" aria-label="Reset camera" onClick={()=>setCamera(defaultCamera)}><RotateCcw size={15}/></button>
         {!compact&&<button title="Fullscreen" aria-label="Fullscreen" onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void holder.current?.requestFullscreen().catch(()=>{});}}><Maximize size={15}/></button>}
-        <button className={flat?'selected':''} onClick={()=>setFlat(v=>!v)}>{flat?'3D':'2D'}</button></div>
+        <button className={flat?'selected':''} onClick={()=>{setOrbit(false);setFlat(v=>!v)}}>{flat?'3D':'2D'}</button></div>
+      {!compact&&<div className="constellation-guide">{flat?'2D':'3D perspective'} · Drag to {flat?'pan':'orbit'} · Double-click to open project</div>}
       {selectedNode&&compact&&<Link className="canvas-selection" to={'/archive/'+selectedNode.id}>{selectedNode.title} ↗</Link>}
     </div>
     <div className="graph-legend">{departments.map((d,i)=><span key={d}><i style={{background:COLORS[i%COLORS.length]}}/>{d}</span>)}</div>

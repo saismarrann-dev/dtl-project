@@ -83,3 +83,40 @@ if __name__ == "__main__":
     from .database import initialize
     initialize()
     seed()
+
+
+def seed_submissions():
+    """Populate the demo review queue once; never create fictional institutional records."""
+    if os.getenv("EPISTEME_DEMO_LOGINS") != "1" or os.getenv("EPISTEME_NO_DEMO") == "1":
+        return
+    import json
+    with connect() as db:
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("SELECT 1 FROM settings WHERE key='demo-submissions-v1'").fetchone():
+            return
+        student = db.execute("SELECT id FROM accounts WHERE username='demo-student' AND role='student'").fetchone()
+        faculty = db.execute("SELECT id FROM accounts WHERE username='demo-faculty' AND role='faculty'").fetchone()
+        if not student or not faculty:
+            return
+        samples = db.execute("""SELECT p.id,p.metadata,d.filename,d.original
+            FROM projects p JOIN documents d ON p.id=d.project_id
+            WHERE p.dataset='demo' AND d.filename LIKE 'demo-%.txt'
+            AND d.filename NOT LIKE '%-abstract.txt' ORDER BY p.id""").fetchall()
+        if len(samples) < 12:
+            return
+        # Take examples from distinct parts of the catalog.
+        for i,status in enumerate(["pending","approved","returned","rejected"]*3):
+            row = samples[i*max(1,len(samples)//12)]
+            raw = row["original"]
+            if status != "approved":
+                first,rest = raw.split(b"\n",1)
+                raw = first + b" (submission trial)\n" + rest
+            draft = extract(row["filename"],raw)
+            feedback = {"pending":"","approved":"Clear baseline and reproducible method. Approved for the demo archive.",
+                        "returned":"Please add comparison conditions and a validation table.",
+                        "rejected":"The proposed scope overlaps a prior study. Submit a substantially revised idea."}[status]
+            db.execute("""INSERT INTO submissions(account_id,metadata,draft_payload,original,status,comment,
+                project_id,reviewer_id,demo_sample) VALUES(?,?,?,?,?,?,?,?,1)""",
+                (student[0],json.dumps(draft["metadata"]),json.dumps(draft),raw if status=="pending" else None,
+                status,feedback,row["id"] if status=="approved" else None,faculty[0] if status!="pending" else None))
+        db.execute("INSERT INTO settings VALUES('demo-submissions-v1','1')")

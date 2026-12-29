@@ -76,6 +76,8 @@ def initialize():
         db.execute("PRAGMA journal_mode=WAL")
         db.executescript(SCHEMA)
         db.execute("BEGIN IMMEDIATE")
+        if "demo_sample" not in {row["name"] for row in db.execute("PRAGMA table_info(submissions)")}:
+            db.execute("ALTER TABLE submissions ADD COLUMN demo_sample INTEGER NOT NULL DEFAULT 0")
         for table in ("drafts", "reports", "extensions"):
             if "owner_id" not in {row["name"] for row in db.execute(f"PRAGMA table_info({table})")}:
                 db.execute(f"ALTER TABLE {table} ADD COLUMN owner_id INTEGER REFERENCES accounts(id)")

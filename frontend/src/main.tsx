@@ -15,11 +15,10 @@ import './edition.css';
 
 const Universe=lazy(()=>import('./Observatory').then(module=>({default:module.Universe})));
 const Observatory=lazy(()=>import('./Observatory').then(module=>({default:module.Observatory})));
-const Research=lazy(()=>import('./Research').then(module=>({default:module.Research})));
 
 const sections=[
   ['Archive',[['/','Overview',LayoutDashboard],['/discover','Discover',Search],['/universe','Knowledge Universe',Boxes],['/similarity','Similarity Lab',Focus],['/extensions','Extension Studio',GitBranch],['/archive','Project Archive',ArchiveIcon],['/submissions','Submissions',BookOpen]]],
-  ['Research',[['/observatory','Research Observatory',ChartNoAxesCombined],['/empathy','Empathy Research Lab',FlaskConical],['/faculty','Faculty Workspace',BookOpen]]],
+  ['Research',[['/observatory','Research Observatory',ChartNoAxesCombined],['/faculty','Faculty Workspace',BookOpen]]],
   ['Administration',[['/admin','Administration',ShieldCheck],['/settings','Settings',Gear],['/accounts','Accounts',ShieldCheck]]],
 ] as const;
 function Site(){
@@ -46,7 +45,6 @@ function Site(){
         </Link>
         <BranchedMenu items={navigation} active={active} onSelect={()=>setMenu(false)} defaultOpen={0}
           color="#dbe0d4" accentColor="#d6eea5" lineColor="#626c5f" width={246} indent={26} trunk={3} rowHeight={36} />
-        <Link to="/empathy" className="sidebar-foot" onClick={()=>setMenu(false)}><Activity size={17}/><div><strong>Design Thinking</strong><small>Empathize phase</small></div><ArrowUpRight size={14}/></Link>
       </aside>
       {menu&&<button className="nav-overlay" aria-label="Close menu" onClick={()=>setMenu(false)}/>}
       <div className="application">
@@ -61,7 +59,7 @@ function Site(){
           <Route path="/" element={<Overview/>}/><Route path="/discover" element={<Discover/>}/><Route path="/universe" element={<Universe/>}/>
           <Route path="/similarity" element={<Similarity/>}/><Route path="/extensions" element={<Extensions/>}/>
           <Route path="/archive" element={<Archive/>}/><Route path="/archive/upload" element={<Upload/>}/><Route path="/archive/:id" element={<ProjectPage/>}/>
-          <Route path="/compare" element={<Compare/>}/><Route path="/observatory" element={<Observatory/>}/><Route path="/empathy" element={<Research/>}/>
+          <Route path="/compare" element={<Compare/>}/><Route path="/observatory" element={<Observatory/>}/>
           <Route path="/profile" element={<Profile/>}/><Route path="/submissions" element={<Submissions/>}/>
           <Route path="/faculty" element={staff?<Faculty/>:<AccessDenied/>}/><Route path="/admin" element={admin?<Admin/>:<AccessDenied/>}/>
           <Route path="/settings" element={admin?<Settings/>:<AccessDenied/>}/><Route path="/accounts" element={admin?<Accounts/>:<AccessDenied/>}/>

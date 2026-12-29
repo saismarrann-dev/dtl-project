@@ -83,3 +83,8 @@ Open **Similarity Lab → Try shuttle example → Check synthetic demo**. For th
 [Project folders](projects/demo-documents.zip) contain a report, abstract and short synthetic paper for each project, grouped by domain. These are fictional study protocols. The same documents are downloadable on each demo project page. Regenerate with `cd backend && python -m app.export_demo`. Demo upgrades refresh generated project files. Back up edited demo records first.
 
 For a local language-model evidence selector in Discover, install backend/requirements-semantic.txt and set `EPISTEME_LOCAL_SELECTOR=google/flan-t5-small`. This setting takes precedence over the remote selector. Model weights download on first use or can be supplied by local directory. The basic app still runs without model downloads. On macOS, install Tesseract and English data for scanned pages. The Docker backend includes both.
+
+### Search performance and demo queue
+Keyword search skips vector initialization. Hybrid discovery shows a keyword preview during semantic ranking, and repeated transformer queries reuse cached embeddings. Advanced evidence selection is available on demand inside the evidence digest, so FLAN-T5 or a remote provider cannot delay ordinary search. The first semantic query may still need to load the model and build its index.
+
+The demo student, faculty and admin share a seeded synthetic submission queue (three records in each of four statuses). Existing demo databases receive it once on startup. The examples are labelled synthetic and do not populate the institutional archive. Staff can reject with feedback, return for revision, or approve.

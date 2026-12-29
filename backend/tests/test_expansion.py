@@ -49,3 +49,27 @@ class ExpansionTests(unittest.TestCase):
             return [r["text"] for r in synthesis.collect("test",rows)]
         self.assertEqual(reply('{"indices":[1,1,300,-1]}'),["two"])
         self.assertEqual(reply("invalid"),["one"])
+
+    def test_demo_submission_seed_isolated_and_idempotent(self):
+        import tempfile
+        from app import database, auth
+        with tempfile.TemporaryDirectory() as folder, patch.object(database,"PATH",Path(folder)/"demo.sqlite"), patch.dict(os.environ,EPISTEME_DEMO_LOGINS="1",EPISTEME_NO_DEMO="0"):
+            database.initialize()
+            demo.seed()
+            auth.seed_demo_accounts()
+            demo.seed_submissions()
+            demo.seed_submissions()
+            with database.connect() as db:
+                self.assertEqual(dict(db.execute("SELECT status,count(*) FROM submissions GROUP BY status")),{
+                    "pending":3,"approved":3,"returned":3,"rejected":3})
+                self.assertEqual(db.execute("SELECT count(*) FROM projects WHERE dataset='institutional'").fetchone()[0],0)
+                self.assertEqual(db.execute("SELECT count(*) FROM submissions WHERE demo_sample=1").fetchone()[0],12)
+
+    def test_fast_keyword_does_not_load_vectors(self):
+        from app import retrieval
+        with patch("app.retrieval.read_archive",return_value=([],{})),patch("app.retrieval.snapshot",side_effect=AssertionError("no vectors")):
+            from unittest.mock import MagicMock
+            self.assertEqual(retrieval.search(MagicMock(),"demo","water treatment",mode="keyword"),[])
+        with patch("app.synthesis.select_local",side_effect=AssertionError("AI selector must be optional")),patch.dict(os.environ,EPISTEME_LOCAL_SELECTOR="test"):
+            result=synthesis.collect("water",[{"project":{"id":1,"title":"Water"},"evidence":[{"section":"abstract","text":"Water"}]}],enhanced=False)
+            self.assertEqual(result[0]["text"],"Water")

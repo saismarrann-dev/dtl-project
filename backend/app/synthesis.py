@@ -8,7 +8,7 @@ PASSAGE_GROUPS = {"abstract":"Existing institutional work", "methodology":"Appro
                   "limitations":"Observed limitations", "future_scope":"Potential directions"}
 
 
-def collect(query, results):
+def collect(query, results, enhanced=True):
     passages = [{**source,"project":r["project"]["title"],"id":r["project"]["id"]}
                 for r in results[:4] for source in r["evidence"]]
     fallback = []
@@ -17,6 +17,8 @@ def collect(query, results):
             source = result["evidence"][0]
             fallback.append({**source,"project":result["project"]["title"],"id":result["project"]["id"],
                              "group":PASSAGE_GROUPS.get(source["section"], "Retrieved source passage")})
+    if not enhanced:
+        return fallback
     url = os.getenv("EPISTEME_LLM_URL")
     model = os.getenv("EPISTEME_LLM_MODEL")
     local = os.getenv("EPISTEME_LOCAL_SELECTOR")

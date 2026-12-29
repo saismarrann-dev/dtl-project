@@ -4,6 +4,7 @@ import json
 import os
 import re
 from collections import Counter
+from functools import lru_cache
 from threading import RLock
 
 import numpy as np
@@ -78,7 +79,7 @@ class VectorIndex:
         if not len(self.matrix):
             return np.zeros(0)
         if CONFIGURED_MODEL:
-            return transformer().encode([query], normalize_embeddings=True)[0]
+            return query_embedding(query)
         words, idf, basis = self.state
         weighted = np.zeros(len(words))
         for term, count in Counter(terms(query)).items():
@@ -104,9 +105,16 @@ def transformer():
     global _MODEL
     if _MODEL is None:
         from sentence_transformers import SentenceTransformer
+        import torch
+        torch.set_num_threads(max(1, min(4, os.cpu_count() or 1)))
         _MODEL = SentenceTransformer(CONFIGURED_MODEL)
     return _MODEL
 
+
+@lru_cache(maxsize=256)
+def query_embedding(query):
+    with LOCK:
+        return transformer().encode([query], normalize_embeddings=True)[0]
 
 def fit(texts):
     if not texts:
@@ -132,7 +140,7 @@ def fit(texts):
     return normalize(matrix @ basis), (vocabulary, idf, basis)
 
 
-def snapshot(db, dataset):
+def read_archive(db, dataset):
     items = projects(db, dataset)
     chunks = {}
     if items:
@@ -140,6 +148,10 @@ def snapshot(db, dataset):
              JOIN projects ON projects.id=chunks.project_id LEFT JOIN documents ON documents.id=chunks.document_id
              WHERE projects.dataset=? ORDER BY chunks.id""", (dataset,)):
             chunks.setdefault(row["project_id"], []).append(dict(row))
+    return items, chunks
+
+def snapshot(db, dataset):
+    items, chunks = read_archive(db, dataset)
     material = [project_text(p) + " " + " ".join(c["text"] for c in chunks.get(p["id"], []))[:21000] for p in items]
     key_payload = [ENGINE, "lsa-v2", [p["id"] for p in items], material]
     fingerprint = hashlib.sha256(json.dumps(key_payload).encode()).hexdigest()
@@ -182,7 +194,11 @@ def evidence(query, project, chunks):
 
 
 def search(db, dataset, query, filters=None, mode="hybrid", limit=16):
-    items, chunks, index = snapshot(db, dataset)
+    if mode == "keyword" or not query.strip():
+        items, chunks = read_archive(db, dataset)
+        index = None
+    else:
+        items, chunks, index = snapshot(db, dataset)
     allowed = {p["id"] for p in items if matches(p, filters or {})}
     if not query.strip():
         return [{"project":p, "evidence":[], "score":None, "semantic":None, "concepts":[]} for p in items if p["id"] in allowed][:limit]
@@ -193,7 +209,7 @@ def search(db, dataset, query, filters=None, mode="hybrid", limit=16):
         lexical = [int(row[0]) for row in db.execute(
             "SELECT project_id FROM keyword WHERE keyword MATCH ? ORDER BY bm25(keyword,0,4,1),project_id", (match,)
         ) if int(row[0]) in allowed]
-    values = index.scores(query) if items else []
+    values = index.scores(query) if items and index is not None else np.zeros(len(items))
     by_score = {p["id"]: float(values[i]) for i, p in enumerate(items) if p["id"] in allowed}
     semantic = sorted((i for i in by_score if by_score[i] > .055), key=lambda i: (-by_score[i], i))
     rank = {}
@@ -206,7 +222,7 @@ def search(db, dataset, query, filters=None, mode="hybrid", limit=16):
         project = mapping[project_id]
         shared = set(terms(query)) & set(terms(project_text(project)))
         result.append({"project":project, "score":round(rank[project_id], 5),
-                       "semantic":round(by_score[project_id], 4),
+                       "semantic":round(by_score[project_id], 4) if index is not None else None,
                        "concepts":[word.replace("_", " ") for word in sorted(shared, key=lambda word: ("_" not in word, word))[:10]],
                        "evidence":evidence(query, project, chunks.get(project_id))})
     return result

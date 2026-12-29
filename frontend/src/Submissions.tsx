@@ -4,7 +4,7 @@ import { useAuth, type Role, type User } from './Auth';
 import { api, useApi, type Metadata } from './api';
 import { Empty, ErrorLine, Heading } from './ui';
 
-type Submission={id:number;metadata:Metadata;status:'pending'|'approved'|'returned';comment:string;username:string;project_id:number|null};
+type Submission={id:number;metadata:Metadata;status:'pending'|'approved'|'returned'|'rejected';demo_sample?:number;comment:string;username:string;project_id:number|null};
 
 export function Submissions(){
   const {user}=useAuth();
@@ -16,8 +16,8 @@ export function Submissions(){
   return <><Heading title={staff?'Submission review':'My submissions'}
     description={staff?'Review source documents and approve work for the institutional archive.':'Track your submitted projects and read faculty feedback.'}
     action={<Link className="primary" to="/archive/upload">{staff?'Import a project':'Submit a project'}</Link>}/>
-    <div className="tab-bar">{['all','pending','approved','returned'].map(status=><button key={status}
-      className={status===view?'active':''} aria-pressed={status===view} onClick={()=>setView(status)}>{status[0].toUpperCase()+status.slice(1)}</button>)}</div>
+    <div className="tab-bar">{['all','pending','approved','returned','rejected'].map(status=><button key={status}
+      className={status===view?'active':''} aria-pressed={status===view} onClick={()=>setView(status)}>{status[0].toUpperCase()+status.slice(1)} ({data?.filter(item=>status==='all'||item.status===status).length??0})</button>)}</div>
     <ErrorLine error={error}/>
     {visible?.map(item=><SubmissionCard key={item.id} item={item} staff={staff} onDecision={()=>setRefresh(v=>v+1)}/>)}
     {!error&&!visible?.length&&<Empty>{data?'No submissions in this view.':'Loading submissions…'}</Empty>}
@@ -28,7 +28,7 @@ function SubmissionCard({item,staff,onDecision}:{item:Submission;staff:boolean;o
   const [open,setOpen]=useState(false),[comment,setComment]=useState('');
   const [error,setError]=useState(''),[busy,setBusy]=useState(false);
   const evidence=useApi<{text:string}>(open?'/submissions/'+item.id+'/evidence':null);
-  async function decide(decision:'approve'|'return'){
+  async function decide(decision:'approve'|'return'|'reject'){
     setBusy(true);setError('');
     try{await api('/submissions/'+item.id+'/decision',{decision,comment});onDecision();}
     catch(err){setError((err as Error).message);}
@@ -36,14 +36,14 @@ function SubmissionCard({item,staff,onDecision}:{item:Submission;staff:boolean;o
   }
   return <article className="panel form-panel submission-card"><div className="submission-head">
     <div><h2>{item.metadata.title}</h2><p>{[item.metadata.department,item.metadata.subject,item.metadata.semester?`Semester ${item.metadata.semester}`:'',item.metadata.theme,staff?item.username:''].filter(Boolean).join(' · ')}</p></div>
-    <span className="submission-status">{item.status}</span></div>
-    {item.comment&&<p><strong>Review feedback</strong> · {item.comment}</p>}
+    <span className={"submission-status status-"+item.status}>{item.status}</span></div>
+    {item.demo_sample===1&&<small className="demo-review-label">Synthetic demo submission</small>}{item.comment&&<p><strong>Review feedback</strong> · {item.comment}</p>}
     {item.project_id&&<Link className="text-link" to={'/archive/'+item.project_id}>Open archived project ↗</Link>}
     <details onToggle={e=>setOpen(e.currentTarget.open)}><summary>Source text</summary><ErrorLine error={evidence.error}/>
       {evidence.data?<pre className="document-preview">{evidence.data.text}</pre>:!evidence.error&&<p>Loading source…</p>}</details>
     {staff&&item.status==='pending'&&<div className="submission-actions"><label>Review feedback<textarea maxLength={4000} value={comment} onChange={e=>setComment(e.target.value)}/></label>
       <div className="toolbar"><button className="primary" disabled={busy} onClick={()=>void decide('approve')}>Approve and index</button>
-        <button className="secondary" disabled={busy||!comment.trim()} onClick={()=>void decide('return')}>Return with feedback</button></div><ErrorLine error={error}/></div>}
+        <button className="secondary" disabled={busy||!comment.trim()} onClick={()=>void decide('return')}>Return with feedback</button><button className="secondary reject-action" disabled={busy||!comment.trim()} onClick={()=>void decide('reject')}>Reject</button></div><ErrorLine error={error}/></div>}
   </article>;
 }
 
