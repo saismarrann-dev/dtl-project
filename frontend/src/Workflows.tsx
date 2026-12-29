@@ -1,4 +1,5 @@
 import {ComparisonResults,HitComparison} from "./ComparisonResults";
+import {ExtensionSpace} from './ResearchSpace';
 import {DocumentCheck} from "./DocumentCheck";
 import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, FileUp, GitBranch, Save, Download, Search } from 'lucide-react';
@@ -130,9 +131,10 @@ export function Extensions(){
       <p>{opportunity.contribution}</p><details><summary>View source passages</summary>{opportunity.evidence.map((source,i)=><Source item={source} key={i}/>)}</details>
       <p>Roadmap automatically drafted from the source evidence. Review the proposed research plan before saving or exporting.</p>
     </section>:<Empty>{id&&project?'This source has insufficient information or belongs to another archive.':id?'Loading source project…':'Search for a project to generate a roadmap.'}</Empty>}
+    {roadmap&&project?.dataset===dataset&&roadmap.project_id===id&&<ExtensionSpace key={id} project={project} roadmap={roadmap} onEdit={key=>{const field=document.getElementById('roadmap-field-'+key);field?.scrollIntoView({block:'center'});field?.focus({preventScroll:true})}}/>}
     {roadmap&&project?.dataset===dataset&&roadmap.project_id===id&&<form className="panel form-panel" onSubmit={submit}><div className="section-line"><h2>{roadmap.id?'Edit saved roadmap':'Generated roadmap'}</h2><button type="button" className="secondary" disabled={pdfBusy} onClick={download}><Download size={16}/>{pdfBusy?'Preparing PDF…':'Download PDF'}</button></div>
       <label>Roadmap name<input value={roadmap.name} required maxLength={250} onChange={e=>setRoadmap({...roadmap,name:e.target.value})}/></label>
-      <div className="generated-roadmap">{roadmapFields.map(([key,label],i)=><label key={key}><span className="roadmap-index">{i+1}</span><div>{label}<textarea rows={4} maxLength={8000} value={roadmap[key]} onChange={e=>setRoadmap({...roadmap,[key]:e.target.value})}/></div></label>)}</div>
+      <div className="generated-roadmap">{roadmapFields.map(([key,label],i)=><label key={key}><span className="roadmap-index">{i+1}</span><div>{label}<textarea id={'roadmap-field-'+key} rows={4} maxLength={8000} value={roadmap[key]} onChange={e=>setRoadmap({...roadmap,[key]:e.target.value})}/></div></label>)}</div>
       <ErrorLine error={saveError}/><p role="status">{status}</p><button disabled={busy} className="primary"><Save size={16}/> Save roadmap</button></form>}
     </main><aside className="panel side-section align-start"><h2>Saved roadmaps</h2>{roadmaps?.length?roadmaps.map(item=><button className="history-item" key={item.id} onClick={()=>{setParams({project:String(item.project_id),roadmap:String(item.id)});setStatus('');}}><strong>{item.name}</strong><small>Roadmap {item.id}</small></button>):<Empty>No saved roadmaps.</Empty>}</aside></div></>;
 }

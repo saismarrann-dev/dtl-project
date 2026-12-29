@@ -3,6 +3,7 @@ import {ArrowUpRight, ChevronDown} from 'lucide-react';
 import {Link} from 'react-router-dom';
 import type {Hit,Proposal,Report} from './api';
 import {Source,Empty} from './ui';
+import {SimilaritySpace} from './ResearchSpace';
 
 const fields:[keyof Omit<Proposal,'previous'>,string][]=[
   ['problem','Problem'],['objectives','Objectives'],['methodology','Methodology'],['technologies','Technologies'],['outcomes','Outcomes'],['abstract','Abstract']];
@@ -36,6 +37,7 @@ export function ComparisonResults({report}:{report:Report}){
   return <div className="comparison-results">
     <div className="comparison-kpis"><section><small>Retrieved matches</small><strong>{report.results.length}</strong></section><section><small>Distinct {report.dataset==='demo'?'project families':'projects'}</small><strong>{groups.size}</strong></section><section><small>Highest cosine</small><strong>{max.semantic?.toFixed(3)??'—'}</strong></section></div>
     <p className="match-note">Cosine measures conceptual relatedness (−1 to 1), not a plagiarism percentage. Ranked by combined keyword and semantic relevance; related demo variants are grouped, not hidden.</p>
+    <SimilaritySpace hits={report.results} proposal={report.proposal} selected={current.project.id} onSelect={id=>{setSelected(id);const group=[...groups].find(([,matches])=>matches.some(h=>h.project.id===id));if(group)setExpanded(v=>v.includes(group[0])?v:[...v,group[0]])}}/>
     <div className="match-layout"><div className="match-list"><h3>Choose a match</h3>{[...groups.entries()].map(([name,hits])=><section className="match-family" key={name}>
       <button type="button" className={'match-option '+(current.project.id===hits[0].project.id?'active':'')} onClick={()=>setSelected(hits[0].project.id)}><span>{hits[0].project.title}</span><Score hit={hits[0]}/></button>
       {hits.length>1&&<><button className="match-variants" onClick={()=>setExpanded(v=>v.includes(name)?v.filter(x=>x!==name):[...v,name])}>{expanded.includes(name)?'Hide': 'Show'} {hits.length-1} related variants <ChevronDown size={14}/></button>

@@ -13,14 +13,16 @@ const covers = [
 ];
 export function Prints({cover='mission',interactive=false}:{cover?:string;interactive?:boolean}){
   const center=covers.find(c=>c[0]===cover)??covers[1];
-  const [left,right]=[covers[0],covers[2],covers[1]].filter(c=>c!==center);
+  const index=covers.indexOf(center);
+  const left=covers[(index+covers.length-1)%covers.length];
+  const right=covers[(index+1)%covers.length];
   return <div className="prints" aria-hidden={!interactive} onPointerMove={event=>{
     const el=event.currentTarget, box=el.getBoundingClientRect();
     el.style.setProperty('--turn',((event.clientX-box.left)/box.width-.5)*20+'deg');
   }} onPointerLeave={event=>event.currentTarget.style.removeProperty('--turn')}>
     {[left,right,center].map(([name,label,path])=>{
       const image=<img src={images['./prints/'+name+'.svg']} alt="" draggable={false}/>;
-      return interactive?<Link key={name} to={path} aria-label={'Explore '+label}>{image}</Link>:<span key={name}>{image}</span>
+      return interactive?<Link key={name} to={path} aria-label={'Explore '+label} title={label}>{image}</Link>:<span key={name}>{image}</span>
     })}
   </div>
 }

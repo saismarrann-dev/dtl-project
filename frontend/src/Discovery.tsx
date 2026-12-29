@@ -9,6 +9,7 @@ import { cleanMetadata, Empty, ErrorLine, examples, Heading, MetaFields, RecordL
 
 import { addTrail, trails } from './trails';
 import {Prints} from './Prints';
+import {ArchiveSpace} from './ResearchSpace';
 import ScrollExpand from './bits/ScrollExpand';
 
 const uploadMiB=import.meta.env.VITE_EPISTEME_VERCEL==='1'?4:12;
@@ -236,19 +237,24 @@ export function Compare(){
   const [params,setParams]=useSearchParams(); const {dataset}=useArchive();
   const key=params.get('ids')??'';
   const ids=key.split(',').map(Number).filter(n=>n>0).slice(0,4);
-  const [projects,setProjects]=useState<Detail[]>([]);const [error,setError]=useState('');
-  const {data:graph}=useApi<Graph>('/graph?dataset='+dataset);
+  const [loadedProjects,setProjects]=useState<Detail[]>([]);const projects=loadedProjects.filter(p=>ids.includes(p.id)&&p.dataset===dataset);const [error,setError]=useState('');
+  const [search,setSearch]=useState('');const [query,setQuery]=useState('');
+  useEffect(()=>{const t=setTimeout(()=>setQuery(search.trim()),180);return()=>clearTimeout(t)},[search]);
+  const {data:matches,error:searchError}=useApi<Project[]>(query?'/projects/suggest?dataset='+dataset+'&q='+encodeURIComponent(query):null);
   useEffect(()=>{
+    setError('');
     const controller=new AbortController();
     Promise.all(key.split(',').map(Number).filter(n=>n>0).slice(0,4).map(n=>api<Detail>('/projects/'+n,undefined,'GET',controller.signal)))
-      .then(setProjects).catch(e=>{if(!controller.signal.aborted)setError(e.message);});
+      .then(items=>{if(!controller.signal.aborted)setProjects(items.filter(p=>p.dataset===dataset))}).catch(e=>{if(!controller.signal.aborted)setError(e.message);});
     return ()=>controller.abort();
-  },[key]);
+  },[key,dataset]);
   const lines:[keyof Metadata,string][]=[['department','Department'],['year','Academic year'],['theme','Research theme'],['technologies','Technologies'],...detailFields];
   return <><Heading label="PROJECT ARCHIVE" title="Compare archived projects" description="Review methodology, technology, outcomes and limitations side by side."/>
-    <div className="toolbar">{Array.from({length:4},(_,i)=><select aria-label={'Project '+(i+1)} key={i} value={ids[i]??''} onChange={e=>{
-      const next=[...ids];if(e.target.value)next[i]=Number(e.target.value);else next.splice(i,1);setParams({ids:[...new Set(next.filter(Boolean))].join(',')});
-    }}><option value="">Choose project</option>{graph?.nodes.map(p=><option value={p.id} key={p.id}>{p.title}</option>)}</select>)}</div>
+    <section className="panel extension-search"><label htmlFor="compare-query">Find projects to compare ({projects.length}/4)</label><div className="extension-input"><input id="compare-query" value={search} placeholder="Search archive by title or topic…" onChange={e=>setSearch(e.target.value)}/></div>
+      <div className="stage-tabs">{projects.map(p=><button type="button" key={p.id} aria-label={'Remove '+p.title} onClick={()=>setParams({ids:ids.filter(id=>id!==p.id).join(',')})}>{p.title} ×</button>)}</div>
+      {search.trim()&&<div className="extension-results">{searchError?<ErrorLine error={searchError}/>:query===search.trim()&&matches?matches.length?matches.map(p=><button type="button" key={p.id} disabled={ids.includes(p.id)||ids.length>=4} onClick={()=>{setParams({ids:[...ids,p.id].join(',')});setSearch('');setQuery('')}}><strong>{p.title}</strong><small>{p.department} · Semester {p.semester??'—'} · {p.subject}</small></button>):<p>No matching projects.</p>:<p>Searching…</p>}</div>}
+    </section>
+    {projects.length>0&&<ArchiveSpace projects={projects}/>}
     <ErrorLine error={error}/>{projects.length>0?<section className="panel table-wrapper"><table><thead><tr><th>Field</th>{projects.map(p=><th key={p.id}><Link to={'/archive/'+p.id}>{p.title}</Link></th>)}</tr></thead><tbody>
       {lines.map(([key,label])=><tr key={key}><th>{label}</th>{projects.map(p=><td key={p.id}>{Array.isArray(p[key])?(p[key] as string[]).join(', '):String(p[key]||'—')}</td>)}</tr>)}
     </tbody></table></section>:<Empty>Choose projects from the archive above.</Empty>}</>;
