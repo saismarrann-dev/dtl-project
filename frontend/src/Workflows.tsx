@@ -114,6 +114,19 @@ export function Extensions(){
   const [status,setStatus]=useState('');const [busy,setBusy]=useState(false);
   useEffect(()=>{setRoadmap(null);setStatus('');setSaveError('');},[id]);
   const opportunity=project?.extensions?.[0];
+  async function importRoadmap(file:File){
+    setSaveError('');setStatus('');
+    try{
+      if(!project||project.dataset!==dataset)throw Error('Select a source project in the current archive first.');
+      if(file.size>65536)throw Error('Roadmap JSON must be under 64 KB.');
+      const content=JSON.parse(await file.text());
+      if(content.source_title && content.source_title!==project.title)throw Error('This roadmap belongs to '+content.source_title+'. Select that project first.');
+      const fields=['name','limitation','proposal','requirements','expected','validation'] as const;
+      if(fields.some(key=>typeof content[key]!=='string'||!content[key].trim()))throw Error('Roadmap JSON requires name, limitation, proposal, requirements, expected and validation.');
+      setRoadmap({project_id:project.id,name:content.name.slice(0,250),limitation:content.limitation.slice(0,8000),proposal:content.proposal.slice(0,8000),requirements:content.requirements.slice(0,8000),expected:content.expected.slice(0,8000),validation:content.validation.slice(0,8000)});
+      setStatus('Roadmap imported. Review and save it below.');
+    }catch(e){setSaveError((e as Error).message)}
+  }
   async function submit(e:FormEvent){
     e.preventDefault();if(!roadmap)return;setSaveError('');setStatus('');setBusy(true);
     try{const result=await api<Roadmap>(roadmap.id?'/extensions/'+roadmap.id:'/extensions',roadmap,roadmap.id?'PATCH':'POST');
@@ -132,6 +145,7 @@ export function Extensions(){
       <button className="primary" onClick={()=>{setStatus('');setRoadmap({project_id:project.id,name:'Extension for '+project.title.slice(0,215),
         limitation:opportunity.limitation,proposal:opportunity.proposal,requirements:opportunity.requirements,expected:opportunity.expected,validation:opportunity.validation});}}>Create editable roadmap<ArrowRight size={17}/></button>
     </section>:<Empty>{id&&project?'This project has no limitation or future-work entry.':id?'Loading source project…':'Select a project to view its extension opportunities.'}</Empty>}
+    {project&&project.dataset===dataset&&<div className="panel form-panel"><label className="secondary file-button"><FileUp size={16}/> Import roadmap JSON<input aria-label="Import roadmap JSON" type="file" accept=".json,application/json" onChange={e=>{if(e.target.files?.[0])void importRoadmap(e.target.files[0]);e.target.value='';}}/></label>{!roadmap&&<ErrorLine error={saveError}/>}</div>}
     {roadmap&&<form className="panel form-panel" onSubmit={submit}><h2>{roadmap.id?'Edit saved roadmap':'Draft roadmap'}</h2>
       <label>Roadmap name<input value={roadmap.name} required onChange={e=>setRoadmap({...roadmap,name:e.target.value})}/></label>
       {roadmapFields.map(([key,label])=><label key={key}>{label}<textarea value={roadmap[key]} onChange={e=>setRoadmap({...roadmap,[key]:e.target.value})}/></label>)}

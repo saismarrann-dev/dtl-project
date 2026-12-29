@@ -1,0 +1,9 @@
+{
+  "source_title": "Intelligent Waste Classification — Mixed plastics",
+  "name": "Lighting-robust mixed-plastic classification",
+  "limitation": "The protocol represents one demonstration setting and does not establish field performance for mixed plastics.",
+  "proposal": "Repeat the camera classifier versus colour histogram comparison in bright, dim and shadowed settings. Add colour normalization before classification and compare against the unmodified pipeline.",
+  "requirements": "Python, OpenCV, labelled images of mixed plastic items, controlled lighting, fixed camera distance, grouped splits by physical object.",
+  "expected": "Quantify whether normalization improves macro F1 under lighting variation. No improvement is assumed before testing.",
+  "validation": "Use identical object-level train/test splits across methods. Record per-class confusion matrices and macro F1 for each lighting condition, and repeat using a second background. Compare with the original baseline."
+}

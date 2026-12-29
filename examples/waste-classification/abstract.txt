@@ -1,0 +1,7 @@
+Title: Intelligent Waste Classification for mixed plastics under variable lighting
+Abstract: Extend the archived Intelligent Waste Classification — Mixed plastics project. Use Python and OpenCV to compare a camera classifier with a colour histogram baseline for waste segregation. The original evaluation covers one setting. Test mixed plastics under different lighting and backgrounds and measure macro F1.
+Problem statement: Colour changes under variable lighting can cause incorrect waste segregation.
+Objectives: Measure classification performance on mixed plastics across lighting conditions; compare macro F1 against the original colour histogram baseline.
+Methodology: Collect consent-free fictional test fixtures of plastic categories under bright, dim and shadowed conditions. Split by object, apply colour normalization and compare classification results to the original baseline.
+Technologies: Python, OpenCV
+Outcomes: A reproducible validation plan and per-condition macro F1 report.

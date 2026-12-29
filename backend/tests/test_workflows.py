@@ -213,6 +213,15 @@ class EpistemeTests(unittest.TestCase):
         self.assertEqual(len(graph["nodes"]),sum(1 for _ in demo.records()))
         self.assertTrue(any(e["kind"]=="EXTENDS" and e["verified"] for e in graph["edges"]))
         self.assertTrue(any(e["kind"]=="CROSS_DEPARTMENT_RELATED" and not e["verified"] for e in graph["edges"]))
+        nodes={node["id"]:node for node in graph["nodes"]}
+        kinds={edge["kind"] for edge in graph["edges"]}
+        self.assertTrue({"SHARES_RESEARCH_THEME","SHARES_TECHNOLOGY"} <= kinds)
+        for edge in graph["edges"]:
+            a,b=nodes[edge["source"]],nodes[edge["target"]]
+            if edge["kind"]=="SHARES_RESEARCH_THEME":
+                self.assertEqual(a["theme"],b["theme"])
+            if edge["kind"]=="SHARES_TECHNOLOGY":
+                self.assertTrue({t.casefold() for t in a["technologies"]} & {t.casefold() for t in b["technologies"]})
         ids=[p["id"] for p in graph["nodes"][:2]]
         details=[self.expect(self.client.get(f"/api/projects/{key}")) for key in ids]
         self.assertNotEqual(details[0]["objectives"],details[1]["objectives"])

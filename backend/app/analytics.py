@@ -43,8 +43,23 @@ def graph(db, dataset):
             kind = "SEMANTICALLY_SIMILAR" if same_branch else "CROSS_DEPARTMENT_RELATED"
             if (min(p, other["id"]), max(p, other["id"]), kind) not in edges:
                 add(p, other["id"], kind, "Computed from project document vectors.", score)
-                if project["theme"] == other["theme"] and project["theme"] != "Unclassified" and j == i + 1:
-                    add(p, other["id"], "SHARES_RESEARCH_THEME", f"Both projects are tagged {project['theme']}.")
+        # Metadata links are independent of vector thresholds. Keep a bounded
+        # nearest-neighbor sample per node to avoid a dense all-pairs graph.
+        same_theme = [j for j in ranked if j != i and project["theme"] != "Unclassified"
+                      and project["theme"] == items[j]["theme"]]
+        for j in same_theme[:4]:
+            add(p, items[j]["id"], "SHARES_RESEARCH_THEME", f"Both projects are tagged {project['theme']}.")
+        tech = {t.strip().casefold():t for t in project["technologies"] if t.strip()}
+        linked = 0
+        for j in ranked:
+            if j == i:
+                continue
+            common = sorted(set(tech) & {t.strip().casefold() for t in items[j]["technologies"]})
+            if common:
+                add(p, items[j]["id"], "SHARES_TECHNOLOGY", "Shared technologies: " + ", ".join(tech[t] for t in common))
+                linked += 1
+                if linked == 4:
+                    break
     for row in db.execute("SELECT * FROM relationships"):
         if {row["source"], row["target"]} <= ids:
             add(row["source"], row["target"], row["kind"], row["evidence"], verified=row["verified"])

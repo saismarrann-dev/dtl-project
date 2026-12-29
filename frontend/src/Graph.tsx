@@ -6,6 +6,9 @@ import { COLORS, Empty } from './ui';
 
 const EDGE_NAMES:Record<string,string>={SEMANTICALLY_SIMILAR:'Semantic similarity',CROSS_DEPARTMENT_RELATED:'Cross-department',
   SHARES_RESEARCH_THEME:'Shared theme',EXTENDS:'Confirmed extension',SHARES_TECHNOLOGY:'Shared technology',FACULTY_CONFIRMED:'Faculty confirmed'};
+const EDGE_COLORS:Record<string,string>={SEMANTICALLY_SIMILAR:'#7ce6c4',CROSS_DEPARTMENT_RELATED:'#82bde9',SHARES_RESEARCH_THEME:'#bdabf4',EXTENDS:'#f2c46b',SHARES_TECHNOLOGY:'#ff9f91',FACULTY_CONFIRMED:'#f8e9b2'};
+const normalized=(value:string)=>value.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const matchesTerm=(node:Node,term:string)=>normalized(term).split(' ').every(word=>normalized([node.title,node.department,node.theme,node.subject,node.semester,...node.technologies].join(' ')).includes(word));
 const defaultCamera={yaw:-.68,pitch:.48,scale:1,x:0,y:0};
 type View={node:Node;x:number;y:number;z:number;r:number;color:string};
 
@@ -55,13 +58,33 @@ export default function GraphView({graph,compact=false,landscape=false,curriculu
   const years=useMemo(()=>graph.nodes.flatMap(n=>n.year?[n.year]:[]),[graph]);
   const maximum=years.length?Math.max(...years):2026;
   const minimum=years.length?Math.min(...years):maximum;
-  const selectedNode=graph.nodes.find(n=>n.id===selected);
-  const allowed=new Set([selected]);
-  if(focus)graph.edges.forEach(e=>{
-    if(e.source===selected)allowed.add(e.target);
-    if(e.target===selected)allowed.add(e.source);
-  });
-  const position=useMemo(()=>new Map(scene(graph.nodes,graph.edges,landscape).map((p,i)=>[graph.nodes[i].id,p])),[graph,landscape]);
+  const scopedNodes=useMemo(()=>graph.nodes.filter(node=>(!dept||node.department===dept)&&(!year||!node.year||node.year<=year)&&(!cluster||String(node.cluster)===cluster)),[graph,dept,year,cluster]);
+  const scopedIds=useMemo(()=>new Set(scopedNodes.map(n=>n.id)),[scopedNodes]);
+  const scopedEdges=useMemo(()=>graph.edges.filter(e=>scopedIds.has(e.source)&&scopedIds.has(e.target)),[graph,scopedIds]);
+  const kindCounts=useMemo(()=>scopedEdges.reduce<Record<string,number>>((acc,e)=>({...acc,[e.kind]:(acc[e.kind]||0)+1}),{}),[scopedEdges]);
+  const typedEdges=useMemo(()=>scopedEdges.filter(e=>!kind||e.kind===kind),[scopedEdges,kind]);
+  const endpoints=useMemo(()=>new Set(typedEdges.flatMap(e=>[e.source,e.target])),[typedEdges]);
+  const candidates=useMemo(()=>scopedNodes.filter(n=>!kind||endpoints.has(n.id)),[scopedNodes,kind,endpoints]);
+  const matches=useMemo(()=>candidates.filter(n=>matchesTerm(n,term)),[candidates,term]);
+  const allowed=useMemo(()=>{
+    const ids=new Set([selected]);
+    if(focus)typedEdges.forEach(e=>{if(e.source===selected)ids.add(e.target);if(e.target===selected)ids.add(e.source)});
+    return ids;
+  },[focus,selected,typedEdges]);
+  const visibleNodes=useMemo(()=>matches.filter(n=>!focus||allowed.has(n.id)),[matches,focus,allowed]);
+  const visibleIds=useMemo(()=>new Set(visibleNodes.map(n=>n.id)),[visibleNodes]);
+  const visibleEdges=useMemo(()=>typedEdges.filter(e=>visibleIds.has(e.source)&&visibleIds.has(e.target)),[typedEdges,visibleIds]);
+  const selectedNode=visibleNodes.find(n=>n.id===selected);
+  const position=useMemo(()=>new Map(scene(graph.nodes,graph.edges.filter(e=>!['SHARES_RESEARCH_THEME','SHARES_TECHNOLOGY'].includes(e.kind)),landscape).map((p,i)=>[graph.nodes[i].id,p])),[graph,landscape]);
+  useEffect(()=>{if(selected&&!matches.some(n=>n.id===selected)){setSelected(0);setFocus(false);}},[matches,selected]);
+  function searchFor(value:string){
+    setTerm(value);setFocus(false);setSelected(0);setOrbit(false);setCamera(defaultCamera);
+  }
+  function locate(node:Node){
+    setSelected(node.id);setFocus(false);setOrbit(false);setCamera(defaultCamera);
+    canvas.current?.focus({preventScroll:true});
+  }
+  function clearFilters(){setTerm('');setDept('');setKind('');setYear(undefined);setCluster('');setFocus(false);setSelected(0);setCamera(defaultCamera);}
   useEffect(()=>{
     if(!holder.current)return;
     const observer=new ResizeObserver(([entry])=>setWidth(Math.round(entry.contentRect.width)));
@@ -106,32 +129,33 @@ export default function GraphView({graph,compact=false,landscape=false,curriculu
       return {x:x*lens,y:y*lens,depth,lens};
     };
     let maxX=.35,maxY=.35;
-    position.forEach(point=>{const p=project(point);maxX=Math.max(maxX,Math.abs(p.x));maxY=Math.max(maxY,Math.abs(p.y));});
+    const projectedNodes=visibleNodes.map(node=>project(position.get(node.id)!));
+    const centerX=projectedNodes.length?(Math.min(...projectedNodes.map(p=>p.x))+Math.max(...projectedNodes.map(p=>p.x)))/2:0;
+    const centerY=projectedNodes.length?(Math.min(...projectedNodes.map(p=>p.y))+Math.max(...projectedNodes.map(p=>p.y)))/2:0;
+    projectedNodes.forEach(p=>{maxX=Math.max(maxX,Math.abs(p.x-centerX));maxY=Math.max(maxY,Math.abs(p.y-centerY));});
     const unit=Math.min(Math.max(30,width/2-32)/maxX,Math.max(30,height/2-55)/maxY)*scale;
     const lookup=new Map<number,View>();
-    graph.nodes.forEach(node=>{
-      if((dept&&node.department!==dept)||(year&&node.year&&node.year>year)||(focus&&!allowed.has(node.id))||
-         (cluster&&String(node.cluster)!==cluster))return;
+    visibleNodes.forEach(node=>{
       const {x,y,depth,lens}=project(position.get(node.id)!);
-      lookup.set(node.id,{node,x:cx+x*unit+panX,y:cy+y*unit+panY,z:depth,
+      lookup.set(node.id,{node,x:cx+(x-centerX)*unit+panX,y:cy+(y-centerY)*unit+panY,z:depth,
         r:(2.2+Math.min(node.degree,18)*.14)*lens,color:COLORS[departments.indexOf(node.department)%COLORS.length]});
     });
-    if(!landscape)graph.edges.forEach(edge=>{
+    if(!landscape)visibleEdges.forEach(edge=>{
       const a=lookup.get(edge.source),b=lookup.get(edge.target);
       if(!a||!b||(kind&&kind!==edge.kind))return;
-      ctx.strokeStyle=edge.kind==='EXTENDS'?'#e4bb7288':edge.kind==='CROSS_DEPARTMENT_RELATED'?'#78adc43c':'#83e4b03d';
-      ctx.lineWidth=edge.kind==='EXTENDS'?1.25:.7;
-      ctx.setLineDash(edge.kind==='CROSS_DEPARTMENT_RELATED'?[3,3]:[]);
+      ctx.strokeStyle=(EDGE_COLORS[edge.kind]||'#83e4b0')+(kind?'ad':edge.verified?'88':'38');
+      ctx.lineWidth=kind?1.4:edge.verified?1.2:.55;
+      ctx.setLineDash(edge.kind==='CROSS_DEPARTMENT_RELATED'?[3,3]:edge.kind==='SHARES_TECHNOLOGY'?[1,3]:[]);
       ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke();
     });
     ctx.setLineDash([]);
     const views=[...lookup.values()].sort((a,b)=>a.z-b.z);
     projected.current=views;
-    const active=(node:Node)=>!term||[node.title,node.department,node.theme].join(' ').toLowerCase().includes(term.toLowerCase());
+
     views.forEach(({node,x,y,r,color,z})=>{
-      const match=active(node);
+
       const highlighted=node.id===selected||node.id===hover?.id;
-      ctx.globalAlpha=match?(flat?1:Math.max(.35,Math.min(1,.78+z*.22))):.10;
+      ctx.globalAlpha=flat?1:Math.max(.35,Math.min(1,.78+z*.22));
       const glow=ctx.createRadialGradient(x,y,0,x,y,r*3.1);
       glow.addColorStop(0,color+'80');glow.addColorStop(1,color+'00');
       ctx.fillStyle=glow;ctx.beginPath();ctx.arc(x,y,r*3.1,0,Math.PI*2);ctx.fill();
@@ -141,7 +165,7 @@ export default function GraphView({graph,compact=false,landscape=false,curriculu
       if(node.category!=='Experiential Learning'||highlighted){
         ctx.beginPath();ctx.arc(x,y,r+(highlighted?5:1.2),0,Math.PI*2);ctx.strokeStyle=color;ctx.lineWidth=1;ctx.stroke();
       }
-      if(highlighted){
+      if(highlighted||visibleNodes.length===1){
         ctx.font='12px system-ui';ctx.lineWidth=4;ctx.strokeStyle='#0a141c';ctx.strokeText(node.title,x+10,y-8);
         ctx.fillStyle='#f4fff9';ctx.fillText(node.title,x+10,y-8);
       }
@@ -155,15 +179,21 @@ export default function GraphView({graph,compact=false,landscape=false,curriculu
   }
   function zoom(change:number){setCamera(c=>({...c,scale:Math.max(.4,Math.min(4,c.scale*change))}));}
   if(!graph.nodes.length)return <Empty>There are no indexed projects in this archive.</Empty>;
-  const selectedEdges=graph.edges.filter(e=>selected&&[e.source,e.target].includes(selected)).sort((a,b)=>Number(b.verified)-Number(a.verified)||(b.score??0)-(a.score??0)).slice(0,7);
+  const selectedEdges=visibleEdges.filter(e=>selected&&[e.source,e.target].includes(selected)).sort((a,b)=>Number(b.verified)-Number(a.verified)||(b.score??0)-(a.score??0)).slice(0,7);
   return <div className={compact?'spatial compact':'spatial'} ref={holder}>
     {!compact&&<div className="graph-filters">
-      <input aria-label="Find graph projects" placeholder="Find a project or theme" value={term} onChange={e=>setTerm(e.target.value)}/>
+      <input aria-label="Find graph projects" placeholder="Find a project or theme" value={term} onChange={e=>searchFor(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&matches.length){e.preventDefault();locate(matches[0]);}}}/>
       <select aria-label="Graph department" value={dept} onChange={e=>setDept(e.target.value)}><option value="">All departments</option>{departments.map(d=><option key={d}>{d}</option>)}</select>
       {curriculum?null:landscape?<select aria-label="Semantic cluster" value={cluster} onChange={e=>setCluster(e.target.value)}><option value="">All clusters</option>{[...new Set(graph.nodes.map(n=>n.cluster))].map(c=><option key={c} value={c}>Cluster {c}</option>)}</select>:
-      <select aria-label="Relationship" value={kind} onChange={e=>setKind(e.target.value)}><option value="">All connections</option>{Object.entries(EDGE_NAMES).map(([key,name])=><option key={key} value={key}>{name}</option>)}</select>}
+      <select aria-label="Relationship" value={kind} onChange={e=>{setKind(e.target.value);setFocus(false);setCamera(defaultCamera);}}><option value="">All connections ({scopedEdges.length})</option>{Object.entries(EDGE_NAMES).map(([key,name])=><option key={key} value={key}>{name} ({kindCounts[key]||0})</option>)}</select>}
       <label className="timeline">Through {year??maximum}<input aria-label="Academic year" type="range" min={minimum} max={maximum} value={year??maximum} onChange={e=>setYear(Number(e.target.value))}/></label>
     </div>}
+    {!compact&&<div className="graph-result-strip"><strong>{visibleNodes.length} projects{!landscape&&!curriculum?' · '+visibleEdges.length+' connections':''}</strong>
+      {kind&&<span style={{color:EDGE_COLORS[kind],background:'#18312e',padding:'3px 8px',borderRadius:6}}>{EDGE_NAMES[kind]}</span>}
+      {term.trim()&&<span>{matches.length} search matches</span>}
+      {(term||kind||dept||year||cluster||focus)&&<button className="secondary" onClick={clearFilters}>Clear filters</button>}
+    </div>}
+    {!compact&&term.trim()&&matches.length>0&&<div className="graph-search-matches" aria-label="Matching projects">{matches.slice(0,8).map(node=><button className={node.id===selected?'secondary selected':'secondary'} key={node.id} onClick={()=>locate(node)}>{node.title}</button>)}{matches.length>8&&<small>Refine search or use the project selector for all matches.</small>}</div>}
     <div className="canvas-frame" style={{height}}>
       <div className="canvas-label"><span className="dot"/>{curriculum?'SEMESTER × SUBJECT × YEAR':landscape?'EMBEDDING PROJECTION':'RESEARCH CONSTELLATION'}</div>
       <canvas ref={canvas} tabIndex={0} aria-label="Interactive project graph. Arrow keys rotate. Project selector follows."
@@ -187,13 +217,14 @@ export default function GraphView({graph,compact=false,landscape=false,curriculu
         <button title="Reset camera" aria-label="Reset camera" onClick={()=>setCamera(defaultCamera)}><RotateCcw size={15}/></button>
         {!compact&&<button title="Fullscreen" aria-label="Fullscreen" onClick={()=>{if(document.fullscreenElement)void document.exitFullscreen();else void holder.current?.requestFullscreen().catch(()=>{});}}><Maximize size={15}/></button>}
         <button className={flat?'selected':''} onClick={()=>{setOrbit(false);setFlat(v=>!v)}}>{flat?'3D':'2D'}</button></div>
+      {!visibleNodes.length&&<div className="graph-empty" role="status">No projects match these filters. {kind==='FACULTY_CONFIRMED'?'Faculty must record a confirmed relationship first.':'Clear filters or search for another project.'}</div>}
       {!compact&&<div className="constellation-guide">{flat?'2D':'3D perspective'} · Drag to {flat?'pan':'orbit'} · Double-click to open project</div>}
       {selectedNode&&compact&&<Link className="canvas-selection" to={'/archive/'+selectedNode.id}>{selectedNode.title} ↗</Link>}
     </div>
     <div className="graph-legend">{departments.map((d,i)=><span key={d}><i style={{background:COLORS[i%COLORS.length]}}/>{d}</span>)}</div>
     {!compact&&<div className="graph-selection">
-      <select aria-label="Select graph project" value={selected} onChange={e=>{setSelected(Number(e.target.value));setFocus(false);}}>
-        <option value={0}>Select a project</option>{graph.nodes.filter(n=>!term||[n.title,n.theme,n.department].join(' ').toLowerCase().includes(term.toLowerCase())).map(n=><option key={n.id} value={n.id}>{n.title}</option>)}
+      <select aria-label="Select graph project" value={selected} onChange={e=>{const node=matches.find(n=>n.id===Number(e.target.value));if(node)locate(node);else {setSelected(0);setFocus(false);}}}>
+        <option value={0}>Select a project</option>{matches.map(n=><option key={n.id} value={n.id}>{n.title}</option>)}
       </select>
       {!curriculum&&<button disabled={!selected} className="secondary" onClick={()=>setFocus(v=>!v)}><Focus size={16}/>{focus?'Show all projects':'Isolate neighborhood'}</button>}
       {selectedNode&&curriculum&&<small>{selectedNode.subject} · Semester {selectedNode.semester} · {selectedNode.year??"Year unspecified"}</small>}
