@@ -208,6 +208,29 @@ class EpistemeTests(unittest.TestCase):
         projects=self.expect(self.client.get("/api/extensions"))
         self.assertEqual(projects[0]["validation"],"Compare three installations.")
 
+    def test_project_typeahead_generated_roadmap_and_pdf(self):
+        import pymupdf
+        items=self.expect(self.client.get("/api/projects/suggest",params={"q":"waste classification mixed plastics"}))
+        self.assertIn("Mixed plastics",items[0]["title"])
+        source=self.expect(self.client.get(f"/api/extension-source/{items[0]['id']}"))
+        draft=source["extensions"][0]
+        self.assertIn("near-infrared",draft["proposal"])
+        self.assertIn("Python",draft["requirements"])
+        self.assertTrue(draft["evidence"])
+        payload={**draft,"project_id":source["id"],"name":"Polymer roadmap"}
+        response=self.client.post("/api/extensions/pdf",json=payload)
+        self.assertEqual(response.status_code,200)
+        self.assertEqual(response.headers["content-type"],"application/pdf")
+        with pymupdf.open(stream=response.content,filetype="pdf") as doc:
+            rendered=" ".join(page.get_text() for page in doc)
+            self.assertIn("Polymer roadmap",rendered)
+            self.assertIn("near-infrared",rendered)
+            self.assertIn("Validation plan",rendered)
+        glass=self.expect(self.client.get("/api/projects/suggest",params={"q":"waste classification glass"}))[0]
+        self.assertNotEqual(glass["methodology"],source["methodology"])
+        self.assertIn("backlighting",glass["objectives"])
+        self.assertEqual(self.expect(self.client.get("/api/projects/suggest",params={"dataset":"institutional","q":"waste classification"})),[])
+
     def test_archive_comparison_inputs_graph_and_analytics(self):
         graph=self.expect(self.client.get("/api/graph"))
         self.assertEqual(len(graph["nodes"]),sum(1 for _ in demo.records()))

@@ -176,6 +176,30 @@ def listing(dataset: Dataset="demo", offset: int=Query(0, ge=0), limit: int=Quer
     return {"items": filtered[offset:offset + limit], "total": len(filtered), "facets": facets}
 
 
+@api.get("/api/projects/suggest")
+def suggest_projects(dataset: Dataset="demo", q: str=Query("", max_length=250)):
+    words = q.casefold().split()
+    if not words:
+        return []
+    with database.connect() as db:
+        items = database.projects(db, dataset)
+    def rank(p):
+        title = p["title"].casefold()
+        context = " ".join([title, p["theme"], p["subject"], p["department"], p["abstract"]]).casefold()
+        if not all(word in context for word in words):
+            return None
+        return (q.casefold() not in title, -sum(word in title for word in words), title)
+    matches = [(key, p) for p in items if (key := rank(p)) is not None]
+    return [p for _, p in sorted(matches, key=lambda item: item[0])[:8]]
+
+
+@api.get("/api/extension-source/{project_id}")
+def extension_source(project_id: int):
+    with database.connect() as db:
+        p = get_project(db, project_id)
+        return {**p, "extensions": workflows.opportunities(db, p)}
+
+
 @api.get("/api/projects/{project_id}")
 def detail(project_id: int):
     with database.connect() as db:
@@ -416,6 +440,40 @@ def roadmaps(dataset: Dataset="demo", user=Depends(auth.current_user)):
     with database.connect() as db:
         ids = {p["id"] for p in database.projects(db,dataset)}
         return [item for item in database.payloads(db,"extensions") if item["project_id"] in ids and (item["owner_id"] == user["id"] or (item["owner_id"] is None and user["role"] in ("faculty","admin")))]
+
+
+@api.post("/api/extensions/pdf")
+def roadmap_pdf(roadmap: Roadmap):
+    from html import escape
+    from io import BytesIO
+    import pymupdf
+    with database.connect() as db:
+        project = get_project(db, roadmap.project_id)
+    def safe(value):
+        return escape(str(value)).replace("\n", "<br>")
+    fields = [("Identified limitation", roadmap.limitation), ("Proposed improvement", roadmap.proposal),
+              ("Technical requirements", roadmap.requirements), ("Expected contribution", roadmap.expected),
+              ("Validation plan", roadmap.validation)]
+    html = "<p class='brand'>EPISTEME / EXTENSION STUDIO</p><h1>" + safe(roadmap.name) + "</h1>"
+    html += "<p><b>Source project:</b> " + safe(project["title"]) + "<br>" + safe(project["department"]) + " · " + safe(project["subject"]) + " · " + safe(project["dataset"]) + " archive</p>"
+    html += "<p>Research plan for review, not a claim of completed or validated research.</p>"
+    for title, body in fields:
+        html += "<h2>" + title + "</h2><p>" + safe(body or "Not specified") + "</p>"
+    css = "body{font-family:sans-serif;font-size:11pt;color:#243c33;} h1{font-size:24pt;color:#183e32;} h2{font-size:14pt;color:#245742;} p{line-height:1.35;} .brand{font-size:10pt;color:#507a61;}"
+    stream = BytesIO()
+    writer = pymupdf.DocumentWriter(stream)
+    story = pymupdf.Story(html=html, user_css=css)
+    page = pymupdf.paper_rect("a4")
+    rect = page + (48, 48, -48, -48)
+    more = True
+    while more:
+        device = writer.begin_page(page)
+        more, _ = story.place(rect)
+        story.draw(device)
+        writer.end_page()
+    writer.close()
+    return Response(stream.getvalue(), media_type="application/pdf",
+                    headers={"Content-Disposition": "attachment; filename=extension-roadmap.pdf"})
 
 
 @api.post("/api/extensions", status_code=201)

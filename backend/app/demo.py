@@ -3,8 +3,9 @@ from pathlib import Path
 
 from .database import connect, save_project
 from .ingestion import extract
+from .demo_variants import PLANS
 
-VERSION = "curriculum-archive-v4"
+VERSION = "curriculum-archive-v5"
 
 
 def records():
@@ -17,6 +18,8 @@ def records():
             year = 2021 + (index + variant * 2) % 6
             category = subject if subject in ("Capstone", "Thesis", "Research Project") else "Experiential Learning"
             project_title = f"{title} — {setting[0].upper()}{setting[1:]}"
+            plans = PLANS["Waste" if title == "Intelligent Waste Classification" else topic]
+            focus, experiment, followup = plans[variant % len(plans)]
             text = f"""Title: {project_title}
 Branch: {branch}
 Subject: {subject}
@@ -26,13 +29,13 @@ Category: {category}
 Academic year: {year}
 Authors: Demo team {index:02d}.{variant + 1}
 Technologies: {tools}
-Abstract: This synthetic {subject} project uses {method} in a demonstration focused on {setting}. The evaluation tracks {metric}.
-Problem statement: Assess whether {title.lower()} can be evaluated consistently for {setting} using a reproducible reference case.
-Objectives: Build a benchmark for {setting}, identify repeatable comparison conditions, and measure {metric}.
-Methodology: Apply {method}. Keep a baseline run for {setting}, record the test conditions, and compare {metric} against the baseline.
-Outcomes: The fictional project packet contains a baseline protocol for {setting} and a comparison sheet for {metric}.
-Limitations: The protocol represents one demonstration setting and does not establish field performance for {setting}.
-Future scope: Repeat the comparison in a second setting and report how changes in test conditions affect {metric}.
+Abstract: This fictional {subject} study of {title.lower()} focuses on {setting}. Its research question is how to {focus}. It uses {tools}; the evaluation tracks {metric}.
+Problem statement: In the context of {setting}, investigate how to {focus} without assuming that the reference approach works equally well under all conditions.
+Objectives: Establish a reference for {setting}; {focus}; quantify {metric} and record failure cases.
+Methodology: Reference approach: {method}. Specific experimental design: {experiment}. Compare {metric} against the reference under matched conditions.
+Outcomes: The synthetic packet specifies a reproducible experimental design for {setting} and a reporting template for {metric}; it does not claim measured results.
+Limitations: The proposed evaluation is restricted to {experiment}; it does not validate the follow-up intervention or establish real-world effectiveness.
+Future scope: For {setting}, {followup}. Compare this intervention with the existing reference using {metric}, preserving the original test conditions and adding an independent validation set.
 """
             yield index, variant, f"demo-{index:02d}-{variant + 1:02d}.txt", text.encode()
 
@@ -55,14 +58,14 @@ def seed():
         db.execute("BEGIN IMMEDIATE")
         if db.execute("SELECT 1 FROM settings WHERE key=?", (VERSION,)).fetchone():
             return
-        existing = {row[0]:row[1] for row in db.execute("""
-            SELECT d.filename, p.id FROM documents d JOIN projects p ON p.id=d.project_id
+        existing = {(row[0],row[1]):row[2] for row in db.execute("""
+            SELECT d.filename, p.title, p.id FROM documents d JOIN projects p ON p.id=d.project_id
             WHERE p.dataset='demo' AND d.filename LIKE 'demo-%.txt' AND p.title LIKE '% — %'
             AND json_extract(p.metadata,'$.authors[0]') LIKE 'Demo team %'""")}
         previous = None
         for index, variant, filename, original in records():
             record = extract(filename, original)
-            reusable = existing.get(filename)
+            reusable = existing.get((filename,record["metadata"]["title"]))
             if reusable is not None:
                 db.execute("DELETE FROM documents WHERE project_id=?", (reusable,))
                 db.execute("DELETE FROM chunks WHERE project_id=?", (reusable,))
@@ -73,8 +76,11 @@ def seed():
             if variant:
                 db.execute("INSERT OR IGNORE INTO relationships VALUES(?,?,?,?,1)",
                            (identifier, previous, "EXTENDS",
-                            "Synthetic replication using the same evaluation protocol in a second setting."))
+                            "Synthetic follow-up with distinct evaluation conditions."))
             previous = identifier
+        db.execute("UPDATE relationships SET evidence=? WHERE evidence=? AND kind='EXTENDS'",
+                   ("Synthetic follow-up with distinct evaluation conditions.",
+                    "Synthetic replication using the same evaluation protocol in a second setting."))
         db.execute("DELETE FROM vector_cache WHERE dataset='demo'")
         db.execute("INSERT INTO settings VALUES(?, '1')", (VERSION,))
 

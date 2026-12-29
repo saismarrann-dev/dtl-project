@@ -9,7 +9,7 @@ export type Metadata = {
 export type Project = Metadata & {id:number;dataset:Dataset;created:string};
 export type Evidence = {section:string;location:string;filename?:string;text:string};
 export type Hit = {project:Project;score:number|null;semantic:number|null;concepts:string[];evidence:Evidence[];
-  assessment?:string;shared_technology?:string[];objectives_shared?:string[];methods_shared?:string[];proposal_only?:string[]};
+  assessment?:string;shared_technology?:string[];objectives_shared?:string[];methods_shared?:string[];proposal_only?:string[];archive_only?:string[]};
 export type Opportunity = {category:string;label:string;contribution:string;limitation:string;proposal:string;
   requirements:string;expected:string;validation:string;evidence:Evidence[]};
 export type Detail = Project & {related:Hit[];extensions:Opportunity[];documents:{id:number;filename:string}[]};

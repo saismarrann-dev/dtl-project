@@ -1,8 +1,9 @@
+import {ComparisonResults,HitComparison} from "./ComparisonResults";
 import {DocumentCheck} from "./DocumentCheck";
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowRight, ArrowUpRight, FileUp, GitBranch, Save } from 'lucide-react';
+import { ArrowRight, FileUp, GitBranch, Save, Download, Search } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { api, emptyMetadata, useApi, type Detail, type Graph, type History, type Hit, type Proposal, type Report, type Roadmap, type SearchResult } from './api';
+import { api, useApi, type Detail, type Graph, type Project, type History, type Hit, type Proposal, type Report, type Roadmap, type SearchResult } from './api';
 import { Empty, ErrorLine, Heading, Source, useArchive } from './ui';
 
 const proposalFields:[keyof Omit<Proposal,'previous'>,string][]=[['title','Proposal title'],['problem','Problem statement'],['abstract','Abstract'],
@@ -45,7 +46,7 @@ export function Similarity(){
   return <><Heading label="PROPOSAL REVIEW" title="Similarity Lab" description="Check a draft idea for conceptual overlap using evidence from the selected archive."
       action={active?<button className="secondary" onClick={()=>{setParams({});setProposal(initial);setEditing(false);}}>New analysis</button>:undefined}/>
     {!active&&<DocumentCheck edit={value=>{setProposal(value);document.querySelector(".workflow-grid")?.scrollIntoView({behavior:"smooth"});}}/>}
-    <div className="workflow-grid"><main>
+    <div className={active&&!editing?"workflow-grid comparison-workflow":"workflow-grid"}><main>
       {(!active||editing)&&<form className="panel form-panel" onSubmit={analyze}>
         <header className="section-line"><h2>{editing?'Analyze revised proposal':'Describe your project idea'}</h2>
           <label className="secondary file-button"><FileUp size={16}/> Import proposal<input aria-label="Import proposal" type="file" accept=".pdf,.docx,.txt,.md,.markdown" disabled={busy} onChange={e=>{if(e.target.files?.[0])void extract(e.target.files[0]);}}/></label></header>
@@ -78,27 +79,8 @@ function ReportBody({report,revise}:{report:Report;revise:()=>void}){
       {previous&&<details><summary>Compare with previous revision</summary><div className="comparison-pair">{[previous,report].map(r=><div key={r.id}><h3>Report {r.id}</h3>
         {proposalFields.map(([key,label])=><div key={key}><small>{label}</small><p>{String(r.proposal[key]||'—')}</p></div>)}</div>)}</div></details>}
     </section>
-    {report.results.length?report.results.map((hit,i)=><details className="panel result" key={hit.project.id} open={i===0||undefined}>
-      <summary><strong>{hit.project.title}</strong><span className="report-assessment">{hit.assessment}</span></summary>
-      <HitComparison hit={hit} proposal={report.proposal}/></details>):<Empty>No relevant projects were retrieved in this archive.</Empty>}
+    <section className="panel form-panel"><ComparisonResults key={report.id} report={report}/></section>
   </article>;
-}
-
-export function HitComparison({hit,proposal}:{hit:Hit;proposal:Proposal}){
-  return <>
-    <p>Vector cosine {hit.semantic?.toFixed(3)} · {hit.project.department} · {hit.project.year??'Year unspecified'}</p>
-    <div className="comparison-pair">{[proposal,hit.project].map((p,i)=><section key={i}>
-      <div className="eyebrow">{i?'ARCHIVED PROJECT':'PROPOSED PROJECT'}</div><h3>{p.title}</h3>
-      {proposalFields.slice(1).map(([key,label])=><div key={key}><small>{label}</small><p>{Array.isArray(p[key])?(p[key] as string[]).join(', '):p[key]||'—'}</p></div>)}
-    </section>)}</div>
-    <div className="overlap-lines">
-      {([['Shared concepts',hit.concepts],['Shared technology',hit.shared_technology],['Objective terms in common',hit.objectives_shared],
-        ['Method terms in common',hit.methods_shared],['Proposal-specific terms for novelty review',hit.proposal_only]] as [string,string[]|undefined][]).map(([label,values])=>
-        <p key={label}><strong>{label}</strong> {values?.length?values.map(v=>v.replaceAll('_',' ')).join(', '):'None identified'}</p>)}
-    </div>
-    <h3>Archived evidence</h3>{hit.evidence.map((source,i)=><Source item={source} key={i}/>)}
-    <Link className="text-link" to={'/archive/'+hit.project.id}>Open archived work <ArrowUpRight size={15}/></Link>
-  </>;
 }
 
 const roadmapFields:[keyof Pick<Roadmap,'limitation'|'proposal'|'requirements'|'expected'|'validation'>,string][]=[
@@ -107,54 +89,52 @@ const roadmapFields:[keyof Pick<Roadmap,'limitation'|'proposal'|'requirements'|'
 export function Extensions(){
   const {dataset}=useArchive();const [params,setParams]=useSearchParams();
   const id=Number(params.get('project'))||0;
-  const {data:graph}=useApi<Graph>('/graph?dataset='+dataset);
-  const {data:project,error}=useApi<Detail>(id?'/projects/'+id:null);
+  const {data:project,error}=useApi<Detail>(id?'/extension-source/'+id:null);
+  const [query,setQuery]=useState('');const [debounced,setDebounced]=useState('');
   const [refresh,setRefresh]=useState(0);const {data:roadmaps}=useApi<Roadmap[]>('/extensions?dataset='+dataset,refresh);
+  const {data:suggestions,error:searchError}=useApi<Project[]>(debounced.trim()?'/projects/suggest?dataset='+dataset+'&q='+encodeURIComponent(debounced):null);
   const [roadmap,setRoadmap]=useState<Roadmap|null>(null);const [saveError,setSaveError]=useState('');
-  const [status,setStatus]=useState('');const [busy,setBusy]=useState(false);
-  useEffect(()=>{setRoadmap(null);setStatus('');setSaveError('');},[id]);
-  const opportunity=project?.extensions?.[0];
-  async function importRoadmap(file:File){
-    setSaveError('');setStatus('');
+  const [status,setStatus]=useState('');const [busy,setBusy]=useState(false);const [pdfBusy,setPdfBusy]=useState(false);
+  const opportunity=project?.dataset===dataset?project.extensions?.[0]:undefined;
+  const savedId=params.get('roadmap');
+  useEffect(()=>{const timer=setTimeout(()=>setDebounced(query),180);return ()=>clearTimeout(timer)},[query]);
+  useEffect(()=>{setQuery('');setDebounced('');setRoadmap(null);setStatus('');setSaveError('');},[dataset,id]);
+  useEffect(()=>{
+    if(!project||project.dataset!==dataset)return;
+    if(savedId){const item=roadmaps?.find(x=>String(x.id)===savedId&&x.project_id===id);if(item)setRoadmap(item);return;}
+    if(opportunity)setRoadmap({project_id:project.id,name:'Extension for '+project.title.slice(0,215),
+      limitation:opportunity.limitation,proposal:opportunity.proposal,requirements:opportunity.requirements,expected:opportunity.expected,validation:opportunity.validation});
+  },[project,opportunity,dataset,savedId,id,roadmaps]);
+  async function download(){
+    if(!roadmap)return;setPdfBusy(true);setSaveError('');
     try{
-      if(!project||project.dataset!==dataset)throw Error('Select a source project in the current archive first.');
-      if(file.size>65536)throw Error('Roadmap JSON must be under 64 KB.');
-      const content=JSON.parse(await file.text());
-      if(content.source_title && content.source_title!==project.title)throw Error('This roadmap belongs to '+content.source_title+'. Select that project first.');
-      const fields=['name','limitation','proposal','requirements','expected','validation'] as const;
-      if(fields.some(key=>typeof content[key]!=='string'||!content[key].trim()))throw Error('Roadmap JSON requires name, limitation, proposal, requirements, expected and validation.');
-      setRoadmap({project_id:project.id,name:content.name.slice(0,250),limitation:content.limitation.slice(0,8000),proposal:content.proposal.slice(0,8000),requirements:content.requirements.slice(0,8000),expected:content.expected.slice(0,8000),validation:content.validation.slice(0,8000)});
-      setStatus('Roadmap imported. Review and save it below.');
-    }catch(e){setSaveError((e as Error).message)}
+      const r=await fetch('/api/extensions/pdf',{method:'POST',headers:{'Content-Type':'application/json','X-Episteme-Request':'1'},body:JSON.stringify(roadmap)});
+      if(!r.ok)throw Error('PDF generation failed. Check the roadmap fields and try again.');
+      const url=URL.createObjectURL(await r.blob()); const a=document.createElement('a');a.href=url;a.download='extension-roadmap-'+roadmap.project_id+'.pdf';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
+    }catch(e){setSaveError((e as Error).message)}finally{setPdfBusy(false)}
   }
   async function submit(e:FormEvent){
     e.preventDefault();if(!roadmap)return;setSaveError('');setStatus('');setBusy(true);
     try{const result=await api<Roadmap>(roadmap.id?'/extensions/'+roadmap.id:'/extensions',roadmap,roadmap.id?'PATCH':'POST');
-      setRoadmap(result);setRefresh(v=>v+1);setStatus('Roadmap saved.');}
+      setRoadmap(result);setParams({project:String(result.project_id),roadmap:String(result.id)});setRefresh(v=>v+1);setStatus('Roadmap saved.');}
     catch(e){setSaveError((e as Error).message);}finally{setBusy(false);}
   }
   return <><Heading label="RESEARCH CONTINUITY" title="Extension Studio" description="Start with a documented limitation or future-work passage and build a testable follow-up."/>
-    <div className="toolbar"><select value={id||''} aria-label="Choose a source project" onChange={e=>setParams(e.target.value?{project:e.target.value}:{})}><option value="">Choose a source project</option>
-      {id&&project&&!graph?.nodes.some(n=>n.id===id)&&<option value={id}>{project.title}</option>}
-      {graph?.nodes.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}</select></div><ErrorLine error={error}/>
+    <section className="panel extension-search"><label htmlFor="source-query">Search source projects</label><div className="extension-input"><Search size={19}/><input id="source-query" value={query} placeholder="Type a title, topic or department…" onChange={e=>setQuery(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&suggestions?.[0])setParams({project:String(suggestions[0].id)})}}/></div>
+      {query.trim()&&<div className="extension-results">{searchError?<ErrorLine error={searchError}/>:suggestions&&debounced===query?suggestions.length?suggestions.map(p=><button key={p.id} onClick={()=>setParams({project:String(p.id)})}><strong>{p.title}</strong><small>{p.department} · Semester {p.semester??'—'} · {p.subject}</small></button>):<p>No matching projects.</p>:<p>Searching…</p>}</div>}
+      {project?.dataset===dataset&&<p className="selected-source">Source: <strong>{project.title}</strong></p>}
+    </section><ErrorLine error={error}/>
     <div className="workflow-grid"><main>
-    {project&&opportunity?<section className="panel form-panel">
+    {project?.dataset===dataset&&opportunity?<section className="panel form-panel">
       <div className="tag-row"><span>{opportunity.label}</span><span>{opportunity.category}</span></div><h2>{project.title}</h2>
-      <p>{opportunity.contribution}</p><h3>Source passages</h3>{opportunity.evidence.map((source,i)=><Source item={source} key={i}/>)}
-      <div className="roadmap-steps">{roadmapFields.map(([key,label],i)=><div key={key}><span>{String(i+1).padStart(2,'0')}</span><div><h3>{label}</h3><p>{opportunity[key]}</p></div></div>)}</div>
-      <button className="primary" onClick={()=>{setStatus('');setRoadmap({project_id:project.id,name:'Extension for '+project.title.slice(0,215),
-        limitation:opportunity.limitation,proposal:opportunity.proposal,requirements:opportunity.requirements,expected:opportunity.expected,validation:opportunity.validation});}}>Create editable roadmap<ArrowRight size={17}/></button>
-    </section>:<Empty>{id&&project?'This project has no limitation or future-work entry.':id?'Loading source project…':'Select a project to view its extension opportunities.'}</Empty>}
-    {project&&project.dataset===dataset&&<div className="panel form-panel"><label className="secondary file-button"><FileUp size={16}/> Import roadmap JSON<input aria-label="Import roadmap JSON" type="file" accept=".json,application/json" onChange={e=>{if(e.target.files?.[0])void importRoadmap(e.target.files[0]);e.target.value='';}}/></label>{!roadmap&&<ErrorLine error={saveError}/>}</div>}
-    {roadmap&&<form className="panel form-panel" onSubmit={submit}><h2>{roadmap.id?'Edit saved roadmap':'Draft roadmap'}</h2>
-      <label>Roadmap name<input value={roadmap.name} required onChange={e=>setRoadmap({...roadmap,name:e.target.value})}/></label>
-      {roadmapFields.map(([key,label])=><label key={key}>{label}<textarea value={roadmap[key]} onChange={e=>setRoadmap({...roadmap,[key]:e.target.value})}/></label>)}
+      <p>{opportunity.contribution}</p><details><summary>View source passages</summary>{opportunity.evidence.map((source,i)=><Source item={source} key={i}/>)}</details>
+      <p>Roadmap automatically drafted from the source evidence. Review the proposed research plan before saving or exporting.</p>
+    </section>:<Empty>{id&&project?'This source has insufficient information or belongs to another archive.':id?'Loading source project…':'Search for a project to generate a roadmap.'}</Empty>}
+    {roadmap&&project?.dataset===dataset&&roadmap.project_id===id&&<form className="panel form-panel" onSubmit={submit}><div className="section-line"><h2>{roadmap.id?'Edit saved roadmap':'Generated roadmap'}</h2><button type="button" className="secondary" disabled={pdfBusy} onClick={download}><Download size={16}/>{pdfBusy?'Preparing PDF…':'Download PDF'}</button></div>
+      <label>Roadmap name<input value={roadmap.name} required maxLength={250} onChange={e=>setRoadmap({...roadmap,name:e.target.value})}/></label>
+      <div className="generated-roadmap">{roadmapFields.map(([key,label],i)=><label key={key}><span className="roadmap-index">{i+1}</span><div>{label}<textarea rows={4} maxLength={8000} value={roadmap[key]} onChange={e=>setRoadmap({...roadmap,[key]:e.target.value})}/></div></label>)}</div>
       <ErrorLine error={saveError}/><p role="status">{status}</p><button disabled={busy} className="primary"><Save size={16}/> Save roadmap</button></form>}
-    </main><aside className="panel side-section align-start"><h2>Saved roadmaps</h2>{roadmaps?.length?roadmaps.map(item=><button className="history-item" key={item.id} onClick={()=>{
-      if(item.project_id===id){setRoadmap(item);setStatus('');}else setParams({project:String(item.project_id),roadmap:String(item.id)});
-    }}><strong>{item.name}</strong><small>Roadmap {item.id}</small></button>):<Empty>No saved roadmaps.</Empty>}
-    {params.get('roadmap')&&roadmaps?.some(i=>String(i.id)===params.get('roadmap'))&&<button className="secondary" onClick={()=>setRoadmap(roadmaps.find(i=>String(i.id)===params.get('roadmap'))??null)}>Edit selected roadmap</button>}
-    </aside></div></>;
+    </main><aside className="panel side-section align-start"><h2>Saved roadmaps</h2>{roadmaps?.length?roadmaps.map(item=><button className="history-item" key={item.id} onClick={()=>{setParams({project:String(item.project_id),roadmap:String(item.id)});setStatus('');}}><strong>{item.name}</strong><small>Roadmap {item.id}</small></button>):<Empty>No saved roadmaps.</Empty>}</aside></div></>;
 }
 
 type Review={id:number;status:string;comment:string};

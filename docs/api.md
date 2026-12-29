@@ -12,7 +12,7 @@ The API uses the session cookie issued by `POST /api/auth/login`. Send `X-Episte
 | Search | `POST /api/search`, `GET /api/search/filters`, `GET /api/search/suggestions` |
 | Overlap | `POST /api/similarity/analyze`, `GET /api/similarity/reports/{id}`, `GET /api/similarity/history` |
 | Graph | `GET /api/graph`, `GET /api/graph/neighborhood/{id}`, `GET /api/graph/timeline` |
-| Extensions | `GET /api/projects/{id}/extensions`, `GET /api/extensions`, `POST /api/extensions`, `PATCH /api/extensions/{id}` |
+| Extensions | `GET /api/projects/{id}/extensions`, `GET /api/projects/suggest`, `GET /api/extension-source/{id}`, `POST /api/extensions/pdf`, `GET /api/extensions`, `POST /api/extensions`, `PATCH /api/extensions/{id}` |
 | Analytics | `GET /api/analytics/overview`, `/departments`, `/themes`, `/relationships` |
 | Empathy research | `GET /api/research/studies`, `GET /api/research/insights`, `GET /api/research/entries`, `POST /api/research/interviews`, `POST /api/research/observations` |
 | Faculty | `GET /api/faculty/reviews`, `POST /api/faculty/reviews`, `POST /api/faculty/relationships` |

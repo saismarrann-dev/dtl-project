@@ -26,11 +26,14 @@ test('proposal evidence and a persisted extension roadmap',async({page})=>{
   await page.getByLabel('Problem statement').fill('Reduce food wastage in hostels and share surplus meals.');
   await page.getByLabel('Methodology').fill('Forecast demand and dispatch meal donations.');
   await page.getByRole('button',{name:'Analyze conceptual overlap'}).click();
-  await expect(page.getByText('Archived evidence',{exact:true}).first()).toBeVisible();
-  await page.getByRole('link',{name:'Open archived work'}).first().click();
+  await expect(page.getByText('View original archive evidence',{exact:false}).first()).toBeVisible();
+  await page.getByRole('link',{name:'Open archived project'}).first().click();
   await page.getByRole('link',{name:'Explore extensions'}).click();
   await expect(page.getByText('Documented limitation',{exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Create editable roadmap'}).click();
+  await expect(page.getByRole('heading',{name:'Generated roadmap'})).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button',{name:'Download PDF'}).click();
+  expect((await download).suggestedFilename()).toMatch(/\.pdf$/);
   await page.getByRole('button',{name:'Save roadmap'}).click();
   await expect(page.getByRole('status')).toContainText('Roadmap saved.');
 });

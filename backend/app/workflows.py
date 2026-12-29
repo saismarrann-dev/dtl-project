@@ -6,7 +6,7 @@ from .retrieval import search, terms
 def analyze(db, dataset, proposal, thresholds, owner_id=None):
     fields = ("title","problem","abstract","objectives","methodology","technologies","outcomes")
     query = "\n".join(", ".join(proposal[key]) if isinstance(proposal[key], list) else proposal[key] for key in fields)
-    results = search(db, dataset, query, limit=8)
+    results = search(db, dataset, query, limit=24)
     for result in results:
         archived = result["project"]
         score = result["semantic"]
@@ -18,6 +18,7 @@ def analyze(db, dataset, proposal, thresholds, owner_id=None):
         result["methods_shared"] = sorted(set(terms(proposal["methodology"])) & set(terms(archived["methodology"])))
         result["proposal_only"] = sorted(set(terms(proposal["methodology"]+" "+proposal["objectives"]+" "+" ".join(proposal["technologies"])))
                                        - set(terms(archived["methodology"]+" "+archived["objectives"]+" "+" ".join(archived["technologies"]))))[:12]
+        result["archive_only"] = sorted(set(terms(archived["methodology"]+" "+archived["objectives"])) - set(terms(proposal["methodology"]+" "+proposal["objectives"])))[:12]
     report = {"archive_count":db.execute("SELECT COUNT(*) FROM projects WHERE dataset=?", (dataset,)).fetchone()[0],
               "dataset":dataset, "proposal":proposal, "results":results, "thresholds":thresholds,
               "previous":proposal.get("previous")}
@@ -34,16 +35,18 @@ def opportunities(db, project):
     )}
     limitation = project["limitations"]
     future = project["future_scope"]
-    if not limitation and not future:
+    if not limitation and not future and not (project["methodology"] or project["abstract"]):
         return []
     supported = excerpts.get("limitations")
     documented = supported and limitation and limitation.lower() in supported["text"].lower()
+    baseline = project["methodology"] or project["abstract"]
+    tech = ", ".join(project["technologies"]) or "the source project’s documented tools"
     return [{"category":"Research validation" if future else "Methodological improvement",
              "label":"Documented limitation" if documented else "Inferred opportunity",
              "contribution":project["outcomes"] or project["abstract"],
-             "limitation":limitation or "The archive identifies future work without an explicit limitation.",
-             "proposal":future or "Design a controlled follow-up to quantify the stated limitation.",
-             "requirements":"Confirm dataset access, define a baseline, and document the collection protocol.",
-             "expected":"Estimate how the proposed change affects the documented limitation.",
-             "validation":"Repeat the existing protocol where possible, log deviations, and compare results with the baseline.",
+             "limitation":limitation or "No explicit limitation is recorded. Verify a reproducible baseline before treating any gap as established.",
+             "proposal":future or "Reproduce the documented approach, then design a controlled follow-up to test an explicitly agreed gap.",
+             "requirements":f"Reuse or reproduce the source tools: {tech}. Secure the required data or test fixtures. Baseline protocol: {baseline[:1800]} Confirm access and resources with the supervisor.",
+             "expected":f"A reproducible comparison for {project['title']}, documenting whether the proposed intervention addresses the stated gap. Deliver the baseline and revised artifacts, raw observations, and a discussion of negative as well as positive findings.",
+             "validation":f"1. Reproduce the source procedure and record its evaluation measures. 2. Implement only the proposed change; keep other conditions matched. 3. Repeat on independent samples or conditions. 4. Compare results and failure cases with the baseline; do not claim improvements before measurement. Source outcome context: {(project['outcomes'] or 'No recorded outcomes; establish baseline measurements first.')[:1000]}",
              "evidence":list(excerpts.values())}]

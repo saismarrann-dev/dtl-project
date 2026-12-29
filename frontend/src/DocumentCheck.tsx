@@ -2,6 +2,7 @@ import {useState,useEffect} from 'react';
 import {FileText, ScanLine, ArrowRight} from 'lucide-react';
 import {api,type Proposal,type Evidence,type Report} from './api';
 import {useArchive,ErrorLine} from './ui';
+import {ComparisonResults} from './ComparisonResults';
 import {Link} from 'react-router-dom';
 
 type Source = {filename:string;text:string;metadata:Proposal;chunks:Evidence[];
@@ -90,11 +91,7 @@ export function DocumentCheck({edit}:{edit:(value:Proposal)=>void}){
     {report&&report.dataset===dataset&&<div className="doc-step" role="status"><h3>{report.archive_count} {report.archive_count===1?'record':'records'} checked · {target}</h3>
       {!report.archive_count?<p>No approved records yet. Faculty must approve a submission before this archive can be compared.</p>:
         !report.results.length?<p>No matches returned. This does not establish originality.</p>:
-        report.results.slice(0,3).map(h=><div className="doc-hit" key={h.project.id}>
-          <Link to={'/archive/'+h.project.id}>{h.project.title}</Link>
-          <meter min={-1} max={1} value={h.semantic??0}/><small>Cosine {h.semantic?.toFixed(3)} · {h.assessment}</small>
-          <p>{h.evidence[0]?.text}</p><small>{h.evidence[0]?.filename} · {h.evidence[0]?.location}</small>
-        </div>)}
+        <ComparisonResults key={report.id} report={report}/>}
       <Link to={'/similarity?report='+report.id}>Open saved comparison →</Link></div>}
   </section>;
 }
