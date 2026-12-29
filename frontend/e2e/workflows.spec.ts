@@ -45,15 +45,14 @@ test('spatial and research navigation',async({page})=>{
   await page.getByRole('button',{name:'Zoom in'}).click();
   await page.getByRole('button',{name:'Semantic landscape'}).click();
   await expect(page.getByText('EMBEDDING PROJECTION',{exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Research',exact:true,expanded:false}).click();
+  await page.getByRole('button',{name:'Open navigation',exact:true}).click();
   await page.getByRole('link',{name:'Research Observatory'}).click();
   await page.getByLabel('Department',{exact:true}).selectOption('ECE');
   await expect(page.getByRole('heading',{name:'Department research distribution'})).toBeVisible();
-  await page.getByRole('link',{name:'Empathy Research Lab'}).click();
-  await expect(page.getByText('149',{exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Methodology'}).click();
-  await page.getByRole('button',{name:'Explore next cause'}).click();
-  await expect(page.getByText('They may not know what already exists.')).toBeVisible();
+  await page.keyboard.press('Control+k');
+  await page.getByLabel('Find a page').fill('Extension Studio');
+  await page.keyboard.press('Enter');
+  await expect(page.getByLabel('Search source projects')).toBeVisible();
 });
 
 
@@ -62,10 +61,11 @@ test('curriculum filters and 3D views',async({page})=>{
   await page.getByLabel('Semester',{exact:true}).selectOption('3');
   await expect(page.locator('tbody tr').first()).toContainText('DSA');
   await expect(page.locator('tbody tr').first().locator('td').nth(3)).toHaveText('3');
-  await page.getByRole('link',{name:'Knowledge Universe'}).click();
+  await page.getByLabel('Open navigation').click();
+  await page.getByRole('dialog').getByRole('link',{name:'Knowledge Universe'}).click();
   await page.getByRole('button',{name:'Curriculum map'}).click();
   await expect(page.getByText('SEMESTER × SUBJECT × YEAR',{exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Research',exact:true,expanded:false}).click();
+  await page.getByRole('button',{name:'Open navigation',exact:true}).click();
   await page.getByRole('link',{name:'Research Observatory'}).click();
   await expect(page.getByRole('slider',{name:'Rotate view'})).toBeVisible();
 });

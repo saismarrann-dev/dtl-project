@@ -8,7 +8,7 @@ import { api, emptyMetadata, useApi, type Detail, type Graph, type Hit, type Met
 import { cleanMetadata, Empty, ErrorLine, examples, Heading, MetaFields, RecordLink, SearchBox, Source, useArchive } from './ui';
 
 import { addTrail, trails } from './trails';
-import StrokeText from './bits/StrokeText';
+import {Prints} from './Prints';
 import ScrollExpand from './bits/ScrollExpand';
 
 const uploadMiB=import.meta.env.VITE_EPISTEME_VERCEL==='1'?4:12;
@@ -23,14 +23,13 @@ export function Overview(){
   function search(query:string){navigate('/discover?q='+encodeURIComponent(query));}
   return <>
     <section className="hero">
-      <div className="hero-content"><div className="eyebrow">The Episteme archive</div>
+      <div className="hero-content"><div className="eyebrow">{dataset==='demo'?'Synthetic demo':'Institutional archive'}</div>
         <h1>Find earlier work.<br/><em>Build on it.</em></h1>
         <p>Search student projects across engineering branches, trace related ideas, and check your proposal against what came before.</p>
         <SearchBox value={value} onChange={setValue} onSubmit={()=>search(value)}/>
         <div className="quick-search">{examples.slice(0,4).map(q=><button key={q} onClick={()=>search(q)}>{q}</button>)}</div>
       </div>
-      <div className="hero-plate" aria-hidden="true"><img src="/archive-plate.webp" alt=""/><StrokeText text="Episteme" strokeColor="#d6eea5" fillColor="#d6eea5"
-        drawDuration={0.75} strokeWidth={1.6} fontSize={100} fontWeight={400} fontFamily="Georgia, serif" /></div>
+      <Prints interactive/>
     </section>
     <ErrorLine error={error}/>
     <section className="metric-strip" aria-label="Archive totals">
@@ -50,7 +49,7 @@ export function Overview(){
       </section>
     </div>
     <section className="archive-feature" aria-label="Explore the collection">
-      <ScrollExpand src="/archive-plate.webp" startWidth={72} startHeight={80} startRadius={2} endRadius={2} mediaZoom={1.08}
+      <ScrollExpand src="/archive-plate.webp" startWidth={72} startHeight={80} startRadius={28} endRadius={22} mediaZoom={1.08}
         scrollDistance={0.46} holdDistance={0.14} useWindowScroll stageHeight={300} alt=""/>
       <div className="archive-feature-copy"><h2>Explore the collection</h2><Link className="primary" to="/archive">Open Project Archive</Link></div>
     </section>
@@ -146,7 +145,7 @@ export function Archive(){
   const {data,error}=useApi<ArchiveListing>('/projects?'+query);
   const [comparison,setComparison]=useState<number[]>([]);
   useEffect(()=>{setComparison([]);setOffset(0);},[dataset]);
-  return <><Heading label="REPOSITORY" title="Project Archive" description="Browse indexed records, open original documents, and compare up to four projects." action={<Link className="primary" to="/archive/upload"><FilePlus2 size={17}/> Upload document</Link>}/>
+  return <><Heading label="REPOSITORY" title="Project Archive" description="Browse indexed records, open original documents, and compare up to four projects." action={<Link className="primary" to="/archive/upload"><FilePlus2 size={17}/> {user.role==='student'?'Submit a project':'Upload document'}</Link>}/>
     <ArchiveFilters value={scope} counts={data?.facets} onChange={next=>{
       setParams(current=>applyScope(new URLSearchParams(current),next));setOffset(0);
     }}/>
@@ -155,7 +154,7 @@ export function Archive(){
       <button className={savedOnly?'primary':'secondary'} onClick={()=>setSavedOnly(v=>!v)}><Bookmark size={17}/> Bookmarks</button>
       <Link className={'secondary '+(comparison.length<2?'disabled':'')} aria-disabled={comparison.length<2} to={comparison.length<2?'#':'/compare?ids='+comparison.join(',')}>Compare {comparison.length}/4</Link>
     </div><ErrorLine error={error}/>{savedOnly?<Bookmarks ids={saved} dataset={dataset} scope={scope} q={q}/>:data?.items.length?
-      <section className="panel table-wrapper"><table><thead><tr><th>Compare</th><th>Project</th><th>Subject</th><th>Semester</th><th>Branch</th><th>Year</th><th>Topic</th></tr></thead><tbody>
+      <section className="panel table-wrapper archive-records"><table><thead><tr><th>Compare</th><th>Project</th><th>Subject</th><th>Semester</th><th>Branch</th><th>Year</th><th>Topic</th></tr></thead><tbody>
         {data.items.map(p=><tr key={p.id}><td><input type="checkbox" aria-label={'Compare '+p.title} checked={comparison.includes(p.id)}
           disabled={comparison.length===4&&!comparison.includes(p.id)} onChange={e=>setComparison(e.target.checked?[...comparison,p.id]:comparison.filter(id=>id!==p.id))}/></td>
           <td><Link to={'/archive/'+p.id}>{p.title}</Link><small>{p.category}</small></td><td>{p.subject||"—"}</td><td>{p.semester??"—"}</td><td>{p.department}</td><td>{p.year??'—'}</td><td>{p.theme}</td></tr>)}

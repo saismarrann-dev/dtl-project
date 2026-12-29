@@ -21,7 +21,7 @@ python -m pip install -r backend/requirements.txt
 ./scripts/start.sh --demo
 ```
 
-Open [Episteme](http://127.0.0.1:8000). Choose a role on the sign-in screen.
+Open [Episteme](http://127.0.0.1:8000). Choose a role on the sign-in screen. Use the menu beside the archive switcher or press **Cmd/Ctrl + K** to find any page available to your role. The workspace adapts the poster artwork from [KernelX Pro](https://github.com/saismarrann-dev/dsa-pbl) for Episteme.
 
 | Workspace | Demo username | Demo password |
 | --- | --- | --- |

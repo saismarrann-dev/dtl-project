@@ -3,7 +3,7 @@ import { ArrowRight, BookOpen, GraduationCap, Layers3, ShieldCheck } from 'lucid
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api, HttpError } from './api';
 import { Empty, ErrorLine } from './ui';
-import MaskedHeading from './bits/MaskedHeading';
+import {Prints, Wordmark} from './Prints';
 
 export type Role = 'student' | 'faculty' | 'admin';
 export type User = {id:number;username:string;role:Role};
@@ -42,13 +42,10 @@ export function AuthGate({children}:{children:ReactNode}){
   if(loading)return <main className="auth-shell"><Empty>Opening Episteme…</Empty></main>;
   if(user)return <AuthContext.Provider value={{user,logout}}>{children}</AuthContext.Provider>;
   return <main className="auth-shell"><div className="auth-layout">
-    <section className="auth-intro"><div className="brand"><div className="brand-mark"><Layers3 size={24}/></div><strong>Episteme</strong></div>
-      <MaskedHeading tag="h1" className="login-title" text="Episteme" src="/archive-plate.webp"
-        align="left" reveal="rise" trigger="mount" textScale={0.22} tracking={-0.065} weight={400}
-        drift={0} parallax={10} brightness={1.4} />
-      <p>Explore your institution’s student projects, from Experiential Learning to capstones and theses.</p>
-
-    </section>
+    <section className="auth-intro"><Wordmark/>
+      <h1>Explore past work.<br/><em>Find your next idea.</em></h1>
+      <Prints/>
+      </section>
     <section className="auth-login"><ErrorLine error={error}/>
       {portal?<LoginForm key={portal.role} role={portal.role} label={portal.label} onLogin={account=>{setUser(account);navigate(portal.home,{replace:true});}} onBack={()=>navigate('/login')}/>:
         <><h2>Choose your workspace</h2><div className="portal-list">{portals.map(({role,label,icon:Icon,detail})=>

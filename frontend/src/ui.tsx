@@ -1,3 +1,5 @@
+import {Prints} from './Prints';
+import {useLocation as usePageLocation} from 'react-router-dom';
 import { createContext, useContext, type ReactNode } from 'react';
 import { ArrowUpRight, FileText, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -13,7 +15,9 @@ export const fields:[keyof Metadata,string][]=[['title','Project title'],['abstr
   ['problem','Problem statement'],['objectives','Objectives'],['methodology','Methodology'],['outcomes','Outcomes'],
   ['limitations','Limitations'],['future_scope','Future scope']];
 export function Heading({label,title,description,action}:{label?:string;title:string;description?:string;action?:ReactNode}){
-  return <header className="page-heading"><div>{label&&<div className="eyebrow">{label}</div>}<h1>{title}</h1>{description&&<p>{description}</p>}</div>{action}</header>;
+  const path=usePageLocation().pathname;
+  const cover:Record<string,string>={'/archive':'timeline','/discover':'tree','/universe':'mission','/similarity':'performance','/extensions':'lab','/submissions':'dashboard','/observatory':'mission','/faculty':'dashboard','/admin':'tree','/archive/upload':'dashboard'};
+  return <header className="page-heading"><div className="heading-copy">{label&&<div className="eyebrow">{label}</div>}<h1>{title}</h1>{description&&<p>{description}</p>}{action}</div>{cover[path]&&<Prints cover={cover[path]}/>}</header>;
 }
 export function Empty({children}:{children:ReactNode}){return <div className="empty">{children}</div>;}
 export function ErrorLine({error}:{error:string}){return error?<p className="error" role="alert">{error}</p>:null;}
